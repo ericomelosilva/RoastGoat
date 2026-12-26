@@ -4,7 +4,7 @@ A personal iPhone app for tracking coffee beans, dialing in brew recipes, profil
 
 ## Status
 
-**Phase 0 — Repo Stub & Planning** *(no application code written yet)*
+**Phase 1 — Xcode Project & Core Data Layer Complete** *(ready for Phase 2 UI)*
 
 ## Documentation
 

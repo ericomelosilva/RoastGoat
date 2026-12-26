@@ -2,11 +2,14 @@
 IMG_3236.HEIC
 IMG_3237.HEIC
 
-# macOS
+# macOS & editor swap files
 .DS_Store
 .AppleDouble
 .LSOverride
 ._*
+*.swp
+*.swo
+*~
 
 # Xcode
 xcuserdata/

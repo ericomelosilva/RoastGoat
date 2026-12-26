@@ -68,8 +68,6 @@ Catalog coffee bags with photos, origin metadata, brew recipes, and a Mad Libs r
    > The flavors are **[adj w/ tasting note]**, **[adj ref sweetness / tasting note]**, and **[adj w/ tasting note]**.
    > If you're searching for a(n) **[brew method]** that is **[adj describing overall impression]**, look no further!
    > This was a **[WOAT | NOPE | MID | DOPE | GOAT]** coffee."
-   >
-   > *(Alternate flavor words noted for ratings: `travesty` for WOAT, `hit` for DOPE, `triumph` for GOAT.)*
 
 ---
 
@@ -112,13 +110,13 @@ Shared entity linking both **Roasts + Recipes** and **Cafes**.
 ### 3.4 Rating Scale
 Unified 5-tier scale used across both Roasts + Recipes and Cafes:
 
-| Tier | Label | Alt Word Noted | Meaning |
-|---|---|---|---|
-| 1 | **WOAT** | *travesty* | Worst of All Time |
-| 2 | **NOPE** | — | Would not revisit / rebuy |
-| 3 | **MID** | — | Average / forgettable |
-| 4 | **DOPE** | *hit* | Great, would gladly return/rebuy |
-| 5 | **GOAT** | *triumph* | Greatest of All Time |
+| Tier | Label | Meaning |
+|---|---|---|
+| 1 | **WOAT** | Worst of All Time |
+| 2 | **NOPE** | Would not revisit / rebuy |
+| 3 | **MID** | Average / forgettable |
+| 4 | **DOPE** | Great, would gladly return/rebuy |
+| 5 | **GOAT** | Greatest of All Time |
 
 ---
 
