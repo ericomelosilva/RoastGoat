@@ -117,7 +117,7 @@ struct CafeMadLibsRenderedView: View {
                 proseTokens(". Come here to")
                 filledWord(cafe.reviewComeHereVerbPhrase)
                 proseTokens(". This cafe is a")
-                RatingBadgeView(tier: rating, compact: true)
+                RatingBadgeView(tier: rating, compact: true, onSwatch: swatch)
                 proseToken("spot!")
             }
         }

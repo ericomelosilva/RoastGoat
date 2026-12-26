@@ -125,7 +125,7 @@ struct WalletBeanPassCard: View {
 
                 HStack(spacing: 8) {
                     if let tier = bean.ratingTier {
-                        RatingBadgeView(tier: tier, compact: true, tilted: true)
+                        RatingBadgeView(tier: tier, compact: true, tilted: true, onSwatch: swatch)
                     }
 
                     if !bean.originCountryCode.isEmpty {

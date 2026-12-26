@@ -62,6 +62,15 @@ enum RoastPalette {
 /// Adaptive card swatch that pairs each of the 4 deck card colors
 /// (Milky Coffee, Roasted Peach, Eucalyptus, Cream) with its ideal ink & subtle border tones.
 struct RoastCardSwatch {
+    enum Kind: Equatable {
+        case milkyCoffee
+        case roastedPeach
+        case eucalyptus
+        case cream
+        case linen
+    }
+
+    let kind: Kind
     let background: Color
     let backgroundDeep: Color
     let insetSurface: Color
@@ -73,6 +82,7 @@ struct RoastCardSwatch {
     let usesLightInk: Bool
 
     static let milkyCoffee = RoastCardSwatch(
+        kind: .milkyCoffee,
         background: RoastPalette.milkyCoffee,
         backgroundDeep: Color(hex: 0x8C7055),
         insetSurface: Color(hex: 0x846950),
@@ -85,6 +95,7 @@ struct RoastCardSwatch {
     )
 
     static let roastedPeach = RoastCardSwatch(
+        kind: .roastedPeach,
         background: RoastPalette.roastedPeach,
         backgroundDeep: Color(hex: 0xCE9580),
         insetSurface: Color(hex: 0xCE9784),
@@ -97,6 +108,7 @@ struct RoastCardSwatch {
     )
 
     static let eucalyptus = RoastCardSwatch(
+        kind: .eucalyptus,
         background: RoastPalette.eucalyptus,
         backgroundDeep: Color(hex: 0x839F96),
         insetSurface: Color(hex: 0x829D94),
@@ -109,6 +121,7 @@ struct RoastCardSwatch {
     )
 
     static let cream = RoastCardSwatch(
+        kind: .cream,
         background: RoastPalette.cream,
         backgroundDeep: Color(hex: 0xF5CC96),
         insetSurface: Color(hex: 0xF2C994),
@@ -121,6 +134,7 @@ struct RoastCardSwatch {
     )
 
     static let linen = RoastCardSwatch(
+        kind: .linen,
         background: RoastPalette.softLinen,
         backgroundDeep: Color(hex: 0xEDE0CE),
         insetSurface: Color(hex: 0xEAE0D1),
@@ -453,22 +467,42 @@ struct RoastCircleAccentButtonStyle: ButtonStyle {
     }
 }
 
-/// Rating stamp colors harmonized inside the 5 low-saturation swatches.
+/// Rating stamp colors guaranteed to ALWAYS contrast against the underlying card swatch
+/// (never matching Roasted Peach on Peach, Cream on Cream, or Eucalyptus on Eucalyptus).
 enum RoastCardTheme {
-    static func ratingBackground(for tier: RatingTier) -> Color {
+    static func ratingColors(for tier: RatingTier, on swatch: RoastCardSwatch? = nil) -> (background: Color, foreground: Color) {
+        let cardKind = swatch?.kind ?? .linen
         switch tier {
-        case .woat: RoastPalette.darkInk.opacity(0.16)
-        case .nope: RoastPalette.roastedPeach
-        case .mid: RoastPalette.cream
-        case .dope: RoastPalette.eucalyptus
-        case .goat: RoastPalette.darkInk
+        case .woat:
+            return (RoastPalette.darkInk, RoastPalette.lightInk)
+        case .nope:
+            if cardKind == .roastedPeach {
+                return (RoastPalette.milkyCoffee, RoastPalette.lightInk)
+            }
+            return (RoastPalette.roastedPeach, RoastPalette.darkInk)
+        case .mid:
+            if cardKind == .cream {
+                return (RoastPalette.milkyCoffee, RoastPalette.lightInk)
+            }
+            return (RoastPalette.cream, RoastPalette.darkInk)
+        case .dope:
+            if cardKind == .eucalyptus {
+                return (RoastPalette.milkyCoffee, RoastPalette.lightInk)
+            }
+            return (RoastPalette.eucalyptus, Color(hex: 0x24302D))
+        case .goat:
+            if cardKind == .milkyCoffee {
+                return (RoastPalette.lightInk, RoastPalette.darkInk)
+            }
+            return (RoastPalette.darkInk, RoastPalette.cream)
         }
     }
 
-    static func ratingForeground(for tier: RatingTier) -> Color {
-        switch tier {
-        case .goat: RoastPalette.wholeWheat
-        default: RoastPalette.darkInk
-        }
+    static func ratingBackground(for tier: RatingTier, on swatch: RoastCardSwatch? = nil) -> Color {
+        ratingColors(for: tier, on: swatch).background
+    }
+
+    static func ratingForeground(for tier: RatingTier, on swatch: RoastCardSwatch? = nil) -> Color {
+        ratingColors(for: tier, on: swatch).foreground
     }
 }

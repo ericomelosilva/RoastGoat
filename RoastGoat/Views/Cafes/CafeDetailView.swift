@@ -240,7 +240,7 @@ struct CafeDetailView: View {
                         )
                     }
                     if let tier = cafe.ratingTier {
-                        RatingBadgeView(tier: tier, tilted: true)
+                        RatingBadgeView(tier: tier, tilted: true, onSwatch: swatch)
                     }
                 }
             }
@@ -511,7 +511,7 @@ struct CafeDetailView: View {
                                 .foregroundStyle(swatch.primaryInk)
                             Spacer()
                             if let tier = bean.ratingTier {
-                                RatingBadgeView(tier: tier, compact: true)
+                                RatingBadgeView(tier: tier, compact: true, onSwatch: swatch)
                             }
                         }
                         .padding(11)

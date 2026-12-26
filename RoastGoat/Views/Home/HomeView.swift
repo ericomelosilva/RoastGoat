@@ -122,8 +122,8 @@ struct HomeView: View {
         .sheet(isPresented: $showingOptionsMenu) {
             optionsMenuSheet
         }
-        .sheet(isPresented: $showingGlobeView) {
-            globePlaceholderSheet
+        .fullScreenCover(isPresented: $showingGlobeView) {
+            GlobeView()
         }
     }
 
@@ -658,8 +658,8 @@ struct HomeView: View {
                         icon: "line.3.horizontal.decrease",
                         title: activeFilterIsActive ? "FILTER DECK (\(activeFilterCount))" : "FILTER DECK",
                         subtitle: selectedTab == .roastsAndRecipes
-                            ? "Stack origin, roaster, and rating filters"
-                            : "Stack city, vibe, roaster, and rating filters"
+                            ? "Filter by origin, roaster, and rating"
+                            : "Filter by city, vibe, roaster, and rating"
                     ) {
                         showingOptionsMenu = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -755,43 +755,6 @@ struct HomeView: View {
             .letterpressCard(swatch: .linen, cornerRadius: 14)
         }
         .buttonStyle(.plain)
-    }
-
-    private var globePlaceholderSheet: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                PassportSheetHeader(title: "Globe View") {
-                    EmptyView()
-                } trailing: {
-                    PassportToolbarButton(title: "Done", prominent: true) {
-                        showingGlobeView = false
-                    }
-                }
-
-                Spacer()
-
-                VStack(spacing: 16) {
-                    Image(systemName: "globe.americas")
-                        .font(.system(size: 48))
-                        .foregroundStyle(RoastPalette.darkInk)
-                    Text("3D GLOBE VIEW")
-                        .font(RoastTypography.cardTitle(20))
-                        .foregroundStyle(RoastPalette.darkInk)
-                    Text("Coming in Phase 4 with native Apple MapKit 3D globe pins for your \(cafes.count) cafes and coffee origins.")
-                        .font(RoastTypography.madLibsProse(14))
-                        .foregroundStyle(RoastPalette.secondaryText)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(26)
-                .letterpressCard(swatch: .eucalyptus, cornerRadius: 22)
-                .padding(.horizontal, 24)
-
-                Spacer()
-            }
-            .background(PassportPaperBackground())
-            .toolbar(.hidden, for: .navigationBar)
-        }
-        .presentationDetents([.medium])
     }
 
     private func triggerCurrentDeckReshuffle() {

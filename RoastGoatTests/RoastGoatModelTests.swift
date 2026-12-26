@@ -217,5 +217,14 @@ final class RoastGoatModelTests: XCTestCase {
         XCTAssertEqual(CityStampView.code(for: "New York"), "NYC")
         XCTAssertEqual(CityStampView.code(for: "Amsterdam"), "AMS")
         XCTAssertEqual(CityStampView.code(for: "Copenhagen"), "CPH")
+
+        // Verify metadata geocoding queries for Cafe & Roaster
+        let unpinnedCafe = Cafe(name: "Prolog Coffee", city: "Copenhagen", neighborhood: "Vesterbro", countryCode: "DK")
+        let cafeQueries = LocationResolver.metadataQueries(for: unpinnedCafe)
+        XCTAssertEqual(cafeQueries.first, "Prolog Coffee, Vesterbro, Copenhagen, Denmark")
+
+        let unpinnedRoaster = Roaster(name: "Tim Wendelboe", location: "Oslo, Norway")
+        let roasterQueries = LocationResolver.metadataQueries(for: unpinnedRoaster)
+        XCTAssertEqual(roasterQueries, ["Tim Wendelboe, Oslo, Norway", "Oslo, Norway"])
     }
 }

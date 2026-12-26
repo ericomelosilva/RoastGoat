@@ -37,7 +37,7 @@ struct ShareableCafeCardView: View {
                         )
                     }
                     if let tier = cafe.ratingTier {
-                        RatingBadgeView(tier: tier, tilted: true)
+                        RatingBadgeView(tier: tier, tilted: true, onSwatch: swatch)
                     }
                 }
             }

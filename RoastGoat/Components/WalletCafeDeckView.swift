@@ -123,7 +123,7 @@ struct WalletCafePassCard: View {
 
                 HStack(spacing: 8) {
                     if let tier = cafe.ratingTier {
-                        RatingBadgeView(tier: tier, compact: true, tilted: true)
+                        RatingBadgeView(tier: tier, compact: true, tilted: true, onSwatch: swatch)
                     }
 
                     if !cafe.city.isEmpty {

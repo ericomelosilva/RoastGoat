@@ -38,7 +38,7 @@ struct ShareableBeanCardView: View {
                         )
                     }
                     if let tier = bean.ratingTier {
-                        RatingBadgeView(tier: tier, tilted: true)
+                        RatingBadgeView(tier: tier, tilted: true, onSwatch: swatch)
                     }
                 }
             }

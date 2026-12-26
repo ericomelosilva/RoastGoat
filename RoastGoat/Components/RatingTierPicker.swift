@@ -1,25 +1,31 @@
 import SwiftUI
 
-/// Rubber-stamp style badge showing WOAT / NOPE / MID / DOPE / GOAT harmonized with the 5-swatch palette.
+/// Rubber-stamp style badge showing WOAT / NOPE / MID / DOPE / GOAT,
+/// automatically contrasting against the card swatch it sits on.
 struct RatingBadgeView: View {
     let tier: RatingTier
     var compact: Bool = false
     var tilted: Bool = false
+    var onSwatch: RoastCardSwatch? = nil
+
+    private var colors: (background: Color, foreground: Color) {
+        RoastCardTheme.ratingColors(for: tier, on: onSwatch)
+    }
 
     var body: some View {
         Text(tier.label)
             .font(RoastTypography.spaceMono(compact ? 10 : 11.5, bold: true))
             .tracking(1.0)
-            .foregroundStyle(RoastCardTheme.ratingForeground(for: tier))
+            .foregroundStyle(colors.foreground)
             .padding(.horizontal, compact ? 8 : 11)
             .padding(.vertical, compact ? 4 : 5)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(RoastCardTheme.ratingBackground(for: tier))
+                    .fill(colors.background)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(RoastCardTheme.ratingForeground(for: tier).opacity(0.32), lineWidth: 0.9)
+                    .strokeBorder(colors.foreground.opacity(0.36), lineWidth: 0.9)
                     .padding(1.5)
             )
             .rotationEffect(.degrees(tilted ? -3.5 : 0))

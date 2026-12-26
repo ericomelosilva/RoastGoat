@@ -199,7 +199,7 @@ struct BeanMadLibsRenderedView: View {
                 proseTokens("that is")
                 filledWord(bean.reviewOverallAdj)
                 proseTokens(", look no further! This was a")
-                RatingBadgeView(tier: rating, compact: true)
+                RatingBadgeView(tier: rating, compact: true, onSwatch: swatch)
                 proseToken("coffee.")
             }
         }

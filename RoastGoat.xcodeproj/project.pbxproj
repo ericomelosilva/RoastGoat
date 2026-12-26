@@ -26,7 +26,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Info.plist,
-				Views/Globe/.gitkeep,
 			);
 			target = AA0000050000000000000001 /* RoastGoat */;
 		};

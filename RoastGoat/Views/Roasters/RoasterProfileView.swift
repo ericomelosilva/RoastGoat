@@ -146,7 +146,7 @@ struct RoasterProfileView: View {
                                             }
                                             Spacer()
                                             if let tier = bean.ratingTier {
-                                                RatingBadgeView(tier: tier, compact: true)
+                                                RatingBadgeView(tier: tier, compact: true, onSwatch: swatch)
                                             }
                                         }
                                         .padding(11)
@@ -194,7 +194,7 @@ struct RoasterProfileView: View {
                                                 }
                                                 Spacer()
                                                 if let tier = cafe.ratingTier {
-                                                    RatingBadgeView(tier: tier, compact: true)
+                                                    RatingBadgeView(tier: tier, compact: true, onSwatch: swatch)
                                                 }
                                             }
                                             .padding(11)

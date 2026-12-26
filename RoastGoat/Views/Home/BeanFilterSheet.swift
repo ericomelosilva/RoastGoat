@@ -81,8 +81,8 @@ struct BeanFilterSheet: View {
                         }
                     }
 
-                    // Origin Stamp Filter
-                    passportFilterCard(title: "ORIGIN POSTMARKS (STACKABLE)") {
+                    // Origin Filter
+                    passportFilterCard(title: "ORIGIN") {
                         if availableOrigins.isEmpty {
                             Text("Log beans with an origin country to filter here.")
                                 .font(RoastTypography.body(13.5))
@@ -129,8 +129,8 @@ struct BeanFilterSheet: View {
                         }
                     }
 
-                    // Roaster Stamp Filter
-                    passportFilterCard(title: "ROASTERS (STACKABLE)") {
+                    // Roaster Filter
+                    passportFilterCard(title: "ROASTERS") {
                         if sortedRoasters.isEmpty {
                             Text("No roasters logged yet.")
                                 .font(RoastTypography.body(13.5))

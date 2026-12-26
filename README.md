@@ -4,7 +4,7 @@ A personal iPhone app for tracking coffee beans, dialing in brew recipes, profil
 
 ## Status
 
-**Phase 3 — `Cafes` Deck & `Roaster Profiles` Complete** *(ready for Phase 4: 3D Globe View & Auto-Logos)*
+**Phase 4 — Interactive 3D Rotating Globe View & Metadata Geocoding Complete** *(ready for Phase 5: Polish & App Store Release)*
 
 ## Documentation
 

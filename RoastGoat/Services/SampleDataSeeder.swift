@@ -9,25 +9,33 @@ enum SampleDataSeeder {
             name: "SEY Coffee",
             location: "Brooklyn, NY",
             story: "Nordic-inspired micro-roaster in Bushwick focused on terroir-driven light roasts.",
-            hasCoffeeShop: true
+            hasCoffeeShop: true,
+            latitude: 40.7054,
+            longitude: -73.9324
         )
         let laCabra = Roaster(
             name: "La Cabra",
             location: "Aarhus, Denmark",
             story: "Bright, clean roasting philosophy with bakeries & cafes across Copenhagen and NYC.",
-            hasCoffeeShop: true
+            hasCoffeeShop: true,
+            latitude: 56.1572,
+            longitude: 10.2107
         )
         let onyx = Roaster(
             name: "Onyx Coffee Lab",
             location: "Rogers, AR",
             story: "Transparent sourcing and competition-level roasting from Northwest Arkansas.",
-            hasCoffeeShop: true
+            hasCoffeeShop: true,
+            latitude: 36.3320,
+            longitude: -94.1185
         )
         let dak = Roaster(
             name: "DAK Coffee Roasters",
             location: "Amsterdam, Netherlands",
             story: "Playful specialty roaster famous for experimental fermentations and bright filter roasts.",
-            hasCoffeeShop: true
+            hasCoffeeShop: true,
+            latitude: 52.3688,
+            longitude: 4.8615
         )
 
         // Starter Cafes (including multi-location La Cabra NYC locations!)

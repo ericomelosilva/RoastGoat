@@ -225,7 +225,12 @@ struct RoasterEditorView: View {
         }
 
         target.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        target.location = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        if target.location != trimmedLocation {
+            target.latitude = nil
+            target.longitude = nil
+        }
+        target.location = trimmedLocation
         target.story = story.trimmingCharacters(in: .whitespacesAndNewlines)
         target.hasCoffeeShop = hasCoffeeShop
         target.logoData = logoData

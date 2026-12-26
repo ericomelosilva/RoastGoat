@@ -12,6 +12,10 @@ final class Roaster {
     var story: String = ""
     var hasCoffeeShop: Bool = false
 
+    // Optional coordinates resolved from roaster metadata for the 3D Globe View
+    var latitude: Double?
+    var longitude: Double?
+
     @Attribute(.externalStorage)
     var logoData: Data?
 
@@ -30,6 +34,8 @@ final class Roaster {
         location: String = "",
         story: String = "",
         hasCoffeeShop: Bool = false,
+        latitude: Double? = nil,
+        longitude: Double? = nil,
         logoData: Data? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
@@ -39,9 +45,15 @@ final class Roaster {
         self.location = location
         self.story = story
         self.hasCoffeeShop = hasCoffeeShop
+        self.latitude = latitude
+        self.longitude = longitude
         self.logoData = logoData
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    var hasCoordinates: Bool {
+        latitude != nil && longitude != nil
     }
 
     var sortedBeans: [Bean] {

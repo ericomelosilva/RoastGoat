@@ -92,7 +92,7 @@ struct CafeFilterSheet: View {
                         }
 
                         // Cities
-                        filterCard(title: "CITY (STACKABLE)") {
+                        filterCard(title: "CITY") {
                             if availableCities.isEmpty {
                                 Text("Log cafes with a city to filter here.")
                                     .font(RoastTypography.body(13.5))
@@ -139,7 +139,7 @@ struct CafeFilterSheet: View {
                         }
 
                         // Vibes
-                        filterCard(title: "VIBE (STACKABLE)") {
+                        filterCard(title: "VIBE") {
                             if availableVibes.isEmpty {
                                 Text("Tag cafes with vibes to filter here.")
                                     .font(RoastTypography.body(13.5))
