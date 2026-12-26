@@ -14,7 +14,8 @@
 - **Scope & Sync:** **Personal coffee journal** with **private iCloud sync (CloudKit)** so data stays seamlessly synced across personal Apple devices.
 - **Security & Privacy:** Private Apple ID–scoped storage, hardware-backed device encryption, zero third-party analytics/backends, and least-privilege iOS permissions.
 - **Maps & Globe:** Native **Apple MapKit** (3D Globe View + embedded cafe mini-maps) with one-tap routing to Apple Maps or Google Maps.
-- **Visual Direction:** Inspired by **Apple Wallet** — entries live as stacked, tactile cards that fan/expand when tapped.
+- **Visual Direction:** Inspired by **Apple Wallet** as a tactile card-deck metaphor — entries live as stacked cards that fan/expand when tapped, with a **deck reshuffle animation** when filters change.
+- **Sharing:** Native on-device **Share Card** image export in v1 (zero-backend, private); optional real Apple Wallet pass (`.pkpass` via a Pass Type ID signing service) as a post-v1 enhancement.
 - **Signature Twist:** Structured **Mad Libs–style reviews** paired with a custom 5-tier rating scale (**WOAT → NOPE → MID → DOPE → GOAT**).
 
 ---
@@ -150,11 +151,11 @@ See [docs/app-store-checklist.md](docs/app-store-checklist.md) for the step-by-s
   - Finalize docs, architecture, security posture, App Store checklist, `.gitignore`, and directory layout before writing code.
 - **Phase 1 — Xcode Project Setup & Core Data Layer**
   - Create iPhone-only SwiftUI + SwiftData Xcode project configured for iCloud Private CloudKit sync and Data Protection.
-- **Phase 2 — MVP Core (`Roasts + Recipes` + Apple Wallet UI)**
-  - Stacked card deck, `Roasts + Recipes` create/view/edit flow, bag photos, recipe tracking, Mad Libs review builder, WOAT–GOAT rating.
-- **Phase 3 — `Cafes`, `Roaster Profiles` & Stackable Filters**
-  - `Cafes` card stack & detail screen, vibe & drink tags, multi-location linking, Roaster Profiles, alphabetical filter dropdown with country flags & stackable filters.
+- **Phase 2 — MVP Core (`Roasts + Recipes` + Reshuffling Card Deck)**
+  - Home top bar (`Globe`, `Roasts + Recipes`, `Cafes`, `+`, `...`), Apple Wallet–inspired stacked card deck with filter reshuffle animation, `Roasts + Recipes` create/view/edit flow, bag photos, recipe tracking, Mad Libs review builder, `WOAT–GOAT` rating, stackable filters with country flags, and on-device **Share Card** image export.
+- **Phase 3 — `Cafes` & `Roaster Profiles`**
+  - `Cafes` card stack & detail screen, vibe & drink tags, multi-location linking, Roaster Profiles, and Cafe filters (city, vibe).
 - **Phase 4 — 3D Globe View, Map Routing & Auto-Logos**
   - Interactive MapKit 3D Globe View, embedded cafe mini-map + Apple/Google Maps routing, safe auto-logo lookup.
 - **Phase 5 — Polish, Security Audit & App Store Release**
-  - Animations/haptics, CloudKit sync verification across devices, App Icon, Privacy Policy, TestFlight beta, App Store submission.
+  - Animations/haptics, CloudKit sync verification across devices, App Icon, Privacy Policy, TestFlight beta, App Store submission *(plus optional v1.1 `.pkpass` Apple Wallet pass export via Pass Type ID signing service)*.

@@ -1,0 +1,51 @@
+﻿Here is the 18-slot core palette (map a Light and Dark hex to each):
+Primary Accent: main CTAs, active tabs, links, toggles
+Primary Accent Pressed: tapped state for primary buttons
+On-Primary Accent: text/icons sitting on primary buttons
+Soft Accent Tint: subtle fill for selected rows, chips, or badges
+Base Background: main full-screen canvas
+Grouped Background: canvas behind inset list sections and cards
+Card / Elevated Surface: rows, cards, sheets, modals
+Overlay / Scrim: dimmed backdrop behind sheets/alerts (hex + opacity)
+Primary Text: headings, body copy, primary icons
+Secondary Text: subtitles, metadata, inactive tabs
+Placeholder / Disabled Text: empty inputs, disabled labels
+Hairline Separator: subtle dividers between list rows
+Input / Card Border: strokes on fields and outlined buttons
+Control Fill: search bars, segmented tracks, unselected chips
+Success: confirmations, checkmarks, positive states
+Warning: caution icons and attention states
+Error / Destructive: delete actions, validation errors, failed states
+Info / Status Soft Tint: subtle banner/badge fill (reuse the status hex at ~10–15% opacity)
+
+
+Category
+	Function
+	HEX Code
+	primary accent
+	main CTAs, active tabs, links, toggles
+	#D0AFD8
+	primary accent pressed
+	tapped state for primary buttons
+	#E3CFE8
+	on-primary accent
+	text/icons sitting on primary buttons
+	#C2563E
+	base background (home)
+	main full-screen canvas for Home Screen (globe in front)
+	#706C32
+	base background (cards)
+	main full-screen canvas for cards
+	#5CI638
+	card color
+	color of the cards
+	#EDDBB4
+	primary text
+	headings, body copy, primary icons
+	#7B8FBF
+	secondary text
+	subtitles, metadata, inactive tabs
+	#383A29
+	control fill 
+	search bars, segmented tracks, unselected chips
+	#E090A5

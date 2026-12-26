@@ -39,6 +39,25 @@ final class RoastGoatModelTests: XCTestCase {
         let countries = CountryFlag.allCountriesSorted(locale: Locale(identifier: "en_US"))
         XCTAssertFalse(countries.isEmpty)
         XCTAssertTrue(countries.contains { $0.code == "ET" && $0.flag == "🇪🇹" })
+
+        // Top coffee origins are prioritized at the top
+        let topCoffee = CountryFlag.topCoffeeCountries(locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(topCoffee.first?.code, "ET")
+        XCTAssertTrue(topCoffee.prefix(5).map(\.code).contains("CO"))
+        XCTAssertTrue(topCoffee.prefix(5).map(\.code).contains("BR"))
+
+        // Search works by country name AND by famous coffee region
+        let huilaResults = CountryFlag.searchOrigins(query: "Huila", locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(huilaResults.coffeeOrigins.first?.code, "CO")
+
+        let ethiopiaResults = CountryFlag.searchOrigins(query: "eth", locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(ethiopiaResults.coffeeOrigins.first?.code, "ET")
+
+        // Export postmark metadata for OriginStampView
+        XCTAssertEqual(CountryFlag.exportCode(for: "ET"), "ETH")
+        XCTAssertEqual(CountryFlag.latitudeTag(for: "ET"), "09°N")
+        XCTAssertEqual(CountryFlag.exportCode(for: "CO"), "COL")
+        XCTAssertEqual(CountryFlag.latitudeTag(for: "BR"), "14°S")
     }
 
     func testBeanRoasterCafeRelationshipsAndCascadeDelete() throws {
@@ -148,5 +167,55 @@ final class RoastGoatModelTests: XCTestCase {
             cafe.renderedMadLibsReview,
             "Walking into La Cabra, you feel a sense of calm. The atmosphere is minimalist. Baristas are warm and Dialed-in. Drinks are consistently velvety. Come here to grab a cardamom bun and people-watch. This cafe is a DOPE spot!"
         )
+    }
+
+    func testStackableBeanFiltersAndSampleSeeder() throws {
+        SampleDataSeeder.seedSampleRoasts(into: context)
+        try context.save()
+
+        let beans = try context.fetch(FetchDescriptor<Bean>())
+        XCTAssertEqual(beans.count, 4)
+
+        var filter = BeanFilter()
+        XCTAssertFalse(filter.isActive)
+        XCTAssertEqual(filter.apply(to: beans).count, 4)
+
+        // Stack Origin (Ethiopia + Colombia)
+        filter.originCountryCodes = ["ET", "CO"]
+        XCTAssertEqual(filter.apply(to: beans).count, 2)
+
+        // Narrow further by stacking Rating = GOAT
+        filter.ratings = [.goat]
+        let narrowed = filter.apply(to: beans)
+        XCTAssertEqual(narrowed.count, 1)
+        XCTAssertEqual(narrowed.first?.name, "Worka Sakaro")
+        XCTAssertEqual(filter.activeCount, 3)
+
+        filter.clearAll()
+        XCTAssertFalse(filter.isActive)
+        XCTAssertEqual(filter.apply(to: beans).count, 4)
+
+        // Verify seeded Cafes, stackable CafeFilter, multi-location group, and CityStamp codes
+        let cafes = try context.fetch(FetchDescriptor<Cafe>())
+        XCTAssertEqual(cafes.count, 4)
+
+        let laCabraLocations = cafes.filter { $0.locationGroupID == "la-cabra" }
+        XCTAssertEqual(laCabraLocations.count, 2)
+
+        var cafeFilter = CafeFilter()
+        cafeFilter.cities = ["New York"]
+        XCTAssertEqual(cafeFilter.apply(to: cafes).count, 3)
+
+        cafeFilter.vibes = ["sit-in", "hang out"]
+        XCTAssertEqual(cafeFilter.apply(to: cafes).count, 2)
+
+        cafeFilter.ratings = [.goat]
+        let topNycHangout = cafeFilter.apply(to: cafes)
+        XCTAssertEqual(topNycHangout.count, 1)
+        XCTAssertEqual(topNycHangout.first?.name, "SEY Coffee")
+
+        XCTAssertEqual(CityStampView.code(for: "New York"), "NYC")
+        XCTAssertEqual(CityStampView.code(for: "Amsterdam"), "AMS")
+        XCTAssertEqual(CityStampView.code(for: "Copenhagen"), "CPH")
     }
 }

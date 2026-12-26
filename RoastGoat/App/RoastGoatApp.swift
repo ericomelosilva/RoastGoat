@@ -11,7 +11,9 @@ struct RoastGoatApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomePlaceholderView(isCloudSyncActive: persistence.isCloudSyncActive)
+            HomeView(isCloudSyncActive: persistence.isCloudSyncActive)
+                .font(RoastTypography.body())
+                .tint(RoastPalette.primaryAccent)
         }
         .modelContainer(persistence.container)
     }

@@ -12,6 +12,15 @@
 	<string>Take photos of coffee bags and cafes for your Roast Goat journal.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Find nearby coffee shops and show your position on the map.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>SpaceMono-Regular.ttf</string>
+		<string>SpaceMono-Bold.ttf</string>
+		<string>SpaceMono-Italic.ttf</string>
+		<string>SpaceMono-BoldItalic.ttf</string>
+		<string>WorkSans-Variable.ttf</string>
+		<string>WorkSans-Italic-Variable.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
