@@ -195,9 +195,25 @@ final class RoastGoatModelTests: XCTestCase {
         XCTAssertFalse(filter.isActive)
         XCTAssertEqual(filter.apply(to: beans).count, 4)
 
-        // Verify seeded Cafes, stackable CafeFilter, multi-location group, and CityStamp codes
-        let cafes = try context.fetch(FetchDescriptor<Cafe>())
+        // Verify seeded Cafes (visited + uncharted), stackable CafeFilter, multi-location group, and upgrade flow
+        let allSeededCafes = try context.fetch(FetchDescriptor<Cafe>())
+        let cafes = allSeededCafes.filter { !$0.isUncharted }
+        let uncharted = allSeededCafes.filter { $0.isUncharted }
         XCTAssertEqual(cafes.count, 4)
+        XCTAssertEqual(uncharted.count, 2)
+
+        // Upgrading an Uncharted spot preserves metadata and flips it into visited Cafes
+        if let prolog = uncharted.first(where: { $0.name.contains("Prolog") }) {
+            prolog.isUncharted = false
+            prolog.ratingTier = .goat
+            try context.save()
+            let updatedVisited = try context.fetch(FetchDescriptor<Cafe>()).filter { !$0.isUncharted }
+            XCTAssertEqual(updatedVisited.count, 5)
+            // Restore for subsequent assertions
+            prolog.isUncharted = true
+            prolog.ratingTier = nil
+            try context.save()
+        }
 
         let laCabraLocations = cafes.filter { $0.locationGroupID == "la-cabra" }
         XCTAssertEqual(laCabraLocations.count, 2)
@@ -226,5 +242,90 @@ final class RoastGoatModelTests: XCTestCase {
         let unpinnedRoaster = Roaster(name: "Tim Wendelboe", location: "Oslo, Norway")
         let roasterQueries = LocationResolver.metadataQueries(for: unpinnedRoaster)
         XCTAssertEqual(roasterQueries, ["Tim Wendelboe, Oslo, Norway", "Oslo, Norway"])
+    }
+
+    func testBeanBagScannerExtractsCoffeeMetadata() {
+        let labelLines = [
+            "SEY COFFEE",
+            "Worka Sakaro",
+            "ETHIOPIA",
+            "Region: Gedeb",
+            "Producer: Worka Cooperative",
+            "Process: Washed",
+            "Variety: Ethiopian Heirloom",
+            "Altitude: 2,100m",
+            "Tasting Notes: White Peach, Bergamot, Jasmine",
+            "Light Roast",
+            "250g Whole Bean",
+        ]
+
+        let parsed = BeanBagScanner.parse(lines: labelLines, knownRoasterNames: ["SEY Coffee", "La Cabra"])
+        XCTAssertEqual(parsed.roasterName, "SEY Coffee")
+        XCTAssertEqual(parsed.name, "Worka Sakaro")
+        XCTAssertEqual(parsed.originCountryCode, "ET")
+        XCTAssertEqual(parsed.originRegion, "Gedeb")
+        XCTAssertEqual(parsed.farmer, "Worka Cooperative")
+        XCTAssertEqual(parsed.process, "Washed")
+        XCTAssertEqual(parsed.variety, "Ethiopian Heirloom")
+        XCTAssertEqual(parsed.altitude, "2,100m")
+        XCTAssertEqual(parsed.tastingNotes, "White Peach, Bergamot, Jasmine")
+        XCTAssertEqual(parsed.roastLevel, "Light Roast")
+
+        // Also test unstructured bag text (no colons, infers Colombia from "Huila" + Pink Bourbon + altitude)
+        let unstructured = [
+            "DAK COFFEE ROASTERS",
+            "Finca El Paraiso",
+            "Huila",
+            "Thermal Shock Washed",
+            "Pink Bourbon",
+            "1,950 masl",
+            "Guava · Strawberry · Lime",
+        ]
+        let parsed2 = BeanBagScanner.parse(lines: unstructured)
+        XCTAssertEqual(parsed2.roasterName, "Dak Coffee Roasters")
+        XCTAssertEqual(parsed2.originCountryCode, "CO")
+        XCTAssertEqual(parsed2.originRegion, "Huila")
+        XCTAssertEqual(parsed2.process, "Thermal Shock Washed")
+        XCTAssertEqual(parsed2.variety, "Pink Bourbon")
+        XCTAssertEqual(parsed2.altitude, "1,950 masl")
+        XCTAssertEqual(parsed2.tastingNotes, "Guava, Strawberry, Lime")
+    }
+
+    func testSubDeckCollectionsAndPalettes() throws {
+        // Verify curated palette catalog (10 palettes, Espresso Bar removed)
+        XCTAssertEqual(RoastColorScheme.allPalettes.count, 10)
+        XCTAssertFalse(RoastColorScheme.allPalettes.contains { $0.id == "espresso_bar" })
+        XCTAssertTrue(RoastColorScheme.allPalettes.contains { $0.id == "cafe_de_la_vie" })
+        XCTAssertTrue(RoastColorScheme.allPalettes.contains { $0.id == "tapenade_spice" })
+        XCTAssertTrue(RoastColorScheme.allPalettes.contains { $0.id == "old_lace_peach" })
+
+        let container = try PersistenceController.makeInMemoryContainer()
+        let context = container.mainContext
+
+        let sey = Roaster(name: "SEY Coffee", location: "Brooklyn, NY", hasCoffeeShop: true)
+        context.insert(sey)
+
+        let b1 = Bean(name: "Worka Sakaro", originCountryCode: "ET", originRegion: "Gedeb", process: "Washed", ratingTier: .goat, roaster: sey)
+        let b2 = Bean(name: "Chelbesa", originCountryCode: "ET", originRegion: "Gedeb", process: "Natural", ratingTier: .dope, roaster: sey)
+        let c1 = Cafe(name: "SEY Coffee", city: "New York", neighborhood: "Bushwick", countryCode: "US", ratingTier: .goat, roaster: sey)
+        let c2 = Cafe(name: "La Cabra", city: "New York", neighborhood: "East Village", countryCode: "US", ratingTier: .dope)
+        context.insert(b1)
+        context.insert(b2)
+        context.insert(c1)
+        context.insert(c2)
+        try context.save()
+
+        let cityDeck = SubDeckCollection.forCity("New York", cafes: [c1, c2])
+        XCTAssertEqual(cityDeck.title, "New York")
+        XCTAssertEqual(cityDeck.entries.count, 2)
+        XCTAssertEqual(cityDeck.entries.first?.title, "SEY Coffee")
+
+        let regionDeck = SubDeckCollection.forOriginRegion("Gedeb", countryCode: "ET", beans: [b1, b2])
+        XCTAssertEqual(regionDeck.title, "Gedeb")
+        XCTAssertEqual(regionDeck.entries.count, 2)
+
+        let roasterDeck = SubDeckCollection.forRoaster(sey)
+        XCTAssertEqual(roasterDeck.title, "SEY Coffee")
+        XCTAssertEqual(roasterDeck.entries.count, 3)
     }
 }

@@ -19,7 +19,7 @@ struct OriginCountryPickerSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PassportSheetHeader(title: "Select Origin") {
+                PassportSheetHeader(title: "Select Origin", showDrawerHandle: true) {
                     if !selectedCountryCode.isEmpty {
                         PassportToolbarButton(title: "Clear") {
                             selectedCountryCode = ""
@@ -113,7 +113,7 @@ struct OriginCountryPickerSheet: View {
             .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.medium, .large])
+        .roastDrawerPresentation(detents: [.medium, .large])
     }
 
     private func originSection(title: String, countries: [OriginCountry]) -> some View {

@@ -15,6 +15,8 @@ struct CafeEditorView: View {
     @Query(sort: \Cafe.name) private var existingCafes: [Cafe]
 
     let cafeToEdit: Cafe?
+    let upgradingFromUncharted: Bool
+    let onUpgraded: (() -> Void)?
 
     // Photo
     @State private var shopPhotoData: Data?
@@ -60,11 +62,22 @@ struct CafeEditorView: View {
     private let vibePresets = ["sit-in", "take-away", "hang out", "tiny", "sunlit", "bakery", "work-friendly"]
     private let drinkPresets = ["oat capp", "cortado", "pour over", "espresso tonic", "matcha", "cold brew"]
 
-    init(cafeToEdit: Cafe? = nil) {
+    init(
+        cafeToEdit: Cafe? = nil,
+        upgradingFromUncharted: Bool = false,
+        onUpgraded: (() -> Void)? = nil
+    ) {
         self.cafeToEdit = cafeToEdit
+        self.upgradingFromUncharted = upgradingFromUncharted
+        self.onUpgraded = onUpgraded
     }
 
     private var isEditing: Bool { cafeToEdit != nil }
+
+    private var headerTitle: String {
+        if upgradingFromUncharted { return "Upgrade to Cafe" }
+        return isEditing ? "Edit Cafe" : "New Cafe"
+    }
 
     private var otherCafesForLinking: [Cafe] {
         existingCafes.filter { $0.id != cafeToEdit?.id }
@@ -73,7 +86,7 @@ struct CafeEditorView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PassportSheetHeader(title: isEditing ? "Edit Cafe" : "New Cafe") {
+                PassportSheetHeader(title: headerTitle) {
                     PassportToolbarButton(title: "Cancel") {
                         dismiss()
                     }
@@ -729,6 +742,7 @@ struct CafeEditorView: View {
             modelContext.insert(target)
         }
 
+        target.isUncharted = false
         target.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         target.city = city.trimmingCharacters(in: .whitespacesAndNewlines)
         target.neighborhood = neighborhood.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -755,6 +769,9 @@ struct CafeEditorView: View {
         try? modelContext.save()
         Haptics.mediumTap()
         dismiss()
+        if upgradingFromUncharted {
+            onUpgraded?()
+        }
     }
 }
 

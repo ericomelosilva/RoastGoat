@@ -1,63 +1,72 @@
 import CoreLocation
-import MapKit
 import SwiftData
 import SwiftUI
 
-/// Interactive 3D rotating Globe View pinning all logged Cafes and Roasters
-/// resolved from their metadata via Apple MapKit.
+/// Interactive illustrated 3D Globe View powered by Natural Earth coastlines,
+/// featuring sculpted spherical 3D pushpins for Cafes (Terracotta Coral), Roasters (Espresso Charcoal),
+/// and Uncharted wishlist spots (Cream).
 struct GlobeView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     @Query(sort: \Cafe.name) private var cafes: [Cafe]
     @Query(sort: \Roaster.name) private var roasters: [Roaster]
+    @Query private var beans: [Bean]
 
     enum PinFilter: String, CaseIterable, Identifiable {
         case all = "ALL"
         case cafes = "CAFES"
         case roasters = "ROASTERS"
-        var id: String { rawValue }
-    }
-
-    enum PinColorMode: String, CaseIterable, Identifiable {
-        case twoTone = "2 COLORS"
-        case unified = "1 COLOR"
+        case uncharted = "UNCHARTED"
         var id: String { rawValue }
     }
 
     enum GlobePin: Identifiable, Equatable {
         case cafe(Cafe)
         case roaster(Roaster)
+        case uncharted(Cafe)
 
         var id: String {
             switch self {
             case .cafe(let c): "cafe-\(c.id.uuidString)"
             case .roaster(let r): "roaster-\(r.id.uuidString)"
+            case .uncharted(let u): "uncharted-\(u.id.uuidString)"
             }
         }
 
         var title: String {
             switch self {
-            case .cafe(let c): c.name
+            case .cafe(let c), .uncharted(let c): c.name
             case .roaster(let r): r.name
             }
         }
 
         var subtitle: String {
             switch self {
-            case .cafe(let c): c.cityNeighborhoodDisplay
+            case .cafe(let c), .uncharted(let c): c.cityNeighborhoodDisplay
             case .roaster(let r): r.location
             }
         }
 
-        var isCafe: Bool {
-            if case .cafe = self { return true }
-            return false
+        var kind: LowPolyPinRenderer.PinKind {
+            switch self {
+            case .cafe: .cafe
+            case .roaster: .roaster
+            case .uncharted: .uncharted
+            }
+        }
+
+        var kindLabel: String {
+            switch self {
+            case .cafe: "CAFE"
+            case .roaster: "ROASTER"
+            case .uncharted: "UNCHARTED"
+            }
         }
 
         var coordinate: CLLocationCoordinate2D? {
             switch self {
-            case .cafe(let c):
+            case .cafe(let c), .uncharted(let c):
                 guard let lat = c.latitude, let lon = c.longitude else { return nil }
                 return CLLocationCoordinate2D(latitude: lat, longitude: lon)
             case .roaster(let r):
@@ -68,28 +77,24 @@ struct GlobeView: View {
     }
 
     @State private var pinFilter: PinFilter = .all
-    @State private var pinColorMode: PinColorMode = .twoTone
-    @State private var useSatelliteStyle = true
-
     @State private var isAutoRotating = true
-    @State private var currentLongitude: Double = -38.0
-    @State private var cameraPosition: MapCameraPosition = .camera(
-        MapCamera(
-            centerCoordinate: CLLocationCoordinate2D(latitude: 26.0, longitude: -38.0),
-            distance: 24_000_000,
-            heading: 0,
-            pitch: 0
-        )
-    )
+    @State private var centerLatitude: Double = 24.0
+    @State private var centerLongitude: Double = -38.0
+    @State private var zoomScale: Double = 1.0
 
     @State private var isResolvingMetadata = false
     @State private var selectedPin: GlobePin?
     @State private var openedCafe: Cafe?
+    @State private var openedUncharted: Cafe?
     @State private var openedRoaster: Roaster?
     @State private var showingRouteOptions = false
 
     private var cafePins: [GlobePin] {
-        cafes.filter(\.hasCoordinates).map { .cafe($0) }
+        cafes.filter { !$0.isUncharted && $0.hasCoordinates }.map { .cafe($0) }
+    }
+
+    private var unchartedPins: [GlobePin] {
+        cafes.filter { $0.isUncharted && $0.hasCoordinates }.map { .uncharted($0) }
     }
 
     private var roasterPins: [GlobePin] {
@@ -98,10 +103,28 @@ struct GlobeView: View {
 
     private var visiblePins: [GlobePin] {
         switch pinFilter {
-        case .all: cafePins + roasterPins
+        case .all: cafePins + roasterPins + unchartedPins
         case .cafes: cafePins
         case .roasters: roasterPins
+        case .uncharted: unchartedPins
         }
+    }
+
+    private var projectedItems: [StylizedGlobeCanvas.ProjectedPinItem] {
+        visiblePins.compactMap { pin in
+            guard let coord = displayCoordinate(for: pin) else { return nil }
+            return StylizedGlobeCanvas.ProjectedPinItem(
+                id: pin.id,
+                kind: pin.kind,
+                title: pin.title,
+                coordinate: coord,
+                isSelected: selectedPin == pin
+            )
+        }
+    }
+
+    private var loggedOriginCodes: Set<String> {
+        Set(beans.map { $0.originCountryCode.uppercased() }.filter { !$0.isEmpty })
     }
 
     private var unresolvedCount: Int {
@@ -110,45 +133,81 @@ struct GlobeView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                // Full-screen interactive 3D Apple MapKit Globe
-                Map(position: $cameraPosition) {
-                    ForEach(visiblePins) { pin in
-                        if let coord = displayCoordinate(for: pin) {
-                            Annotation(pin.title, coordinate: coord, anchor: .bottom) {
-                                Button {
-                                    selectPin(pin, at: coord)
-                                } label: {
-                                    globePinMarker(for: pin)
-                                }
-                                .buttonStyle(.plain)
+            VStack(spacing: 0) {
+                PassportSheetHeader(title: "Coffee Globe") {
+                    PassportToolbarButton(title: "Done") {
+                        dismiss()
+                    }
+                } trailing: {
+                    HStack(spacing: 8) {
+                        Button {
+                            Haptics.lightTap()
+                            if !isAutoRotating {
+                                selectedPin = nil
                             }
-                            .annotationTitles(.hidden)
+                            isAutoRotating.toggle()
+                        } label: {
+                            Image(systemName: isAutoRotating ? "pause.fill" : "play.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(RoastPalette.darkInk)
+                                .frame(width: 28, height: 28)
+                                .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 6))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 0.9)
+                                )
                         }
-                    }
-                }
-                .mapStyle(
-                    useSatelliteStyle
-                        ? .imagery(elevation: .realistic)
-                        : .standard(elevation: .realistic, emphasis: .muted)
-                )
-                .mapControls {
-                    MapCompass()
-                }
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4).onChanged { _ in
-                        if isAutoRotating {
-                            isAutoRotating = false
-                        }
-                    }
-                )
-                .ignoresSafeArea()
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isAutoRotating ? "Pause Rotation" : "Spin Globe")
 
-                // Floating top HUD + bottom selected card preview
-                VStack(spacing: 10) {
-                    topOverlayBar
-                    controlsOverlayBar
-                    Spacer()
+                        Button {
+                            Haptics.lightTap()
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+                                selectedPin = nil
+                                zoomScale = 1.0
+                                centerLatitude = 24.0
+                                isAutoRotating = true
+                            }
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(RoastPalette.darkInk)
+                                .frame(width: 28, height: 28)
+                                .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 6))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 0.9)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Reset Globe View")
+                    }
+                }
+
+                // Filter bar
+                controlsBar
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+
+                // Stylized 3D Natural Earth Globe
+                StylizedGlobeCanvas(
+                    pins: projectedItems,
+                    loggedOriginCodes: loggedOriginCodes,
+                    centerLatitude: $centerLatitude,
+                    centerLongitude: $centerLongitude,
+                    zoomScale: $zoomScale,
+                    isAutoRotating: $isAutoRotating,
+                    onSelectPin: { pinID in
+                        if let found = visiblePins.first(where: { $0.id == pinID }) {
+                            focusOnPin(found)
+                        }
+                    }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Bottom selected card preview OR legend
+                Group {
                     if let selectedPin {
                         selectedPinPreviewCard(selectedPin)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -156,22 +215,21 @@ struct GlobeView: View {
                         bottomLegendStrip
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 14)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
+            .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
             .task {
                 await resolveAllLocationsFromMetadata()
             }
-            .task(id: isAutoRotating) {
-                guard isAutoRotating else { return }
-                await runAutoRotationLoop()
-            }
-            .sheet(item: $openedCafe) { cafe in
+            .fullScreenCover(item: $openedCafe) { cafe in
                 CafeDetailView(cafe: cafe)
             }
-            .sheet(item: $openedRoaster) { roaster in
+            .fullScreenCover(item: $openedUncharted) { cafe in
+                UnchartedDetailView(cafe: cafe)
+            }
+            .fullScreenCover(item: $openedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
             .confirmationDialog(
@@ -179,12 +237,12 @@ struct GlobeView: View {
                 isPresented: $showingRouteOptions,
                 titleVisibility: .visible
             ) {
-                if case .cafe(let cafe) = selectedPin, let lat = cafe.latitude, let lon = cafe.longitude {
+                if let coord = selectedPin?.coordinate, let title = selectedPin?.title {
                     Button("Open in Apple Maps") {
-                        CafeMapService.routeInAppleMaps(name: cafe.name, latitude: lat, longitude: lon)
+                        CafeMapService.routeInAppleMaps(name: title, latitude: coord.latitude, longitude: coord.longitude)
                     }
                     Button("Open in Google Maps") {
-                        CafeMapService.routeInGoogleMaps(name: cafe.name, latitude: lat, longitude: lon)
+                        CafeMapService.routeInGoogleMaps(name: title, latitude: coord.latitude, longitude: coord.longitude)
                     }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -192,203 +250,47 @@ struct GlobeView: View {
         }
     }
 
-    // MARK: - Top Overlay Header
+    // MARK: - Filter Bar
 
-    private var topOverlayBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                Haptics.lightTap()
-                dismiss()
-            } label: {
-                Text("DONE")
-                    .font(RoastTypography.spaceMono(11, bold: true))
-                    .tracking(0.8)
-                    .foregroundStyle(RoastPalette.darkInk)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .background(RoastPalette.wholeWheat.opacity(0.95), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(RoastPalette.darkInk.opacity(0.28), lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            // Live filter pills (ALL | CAFES | ROASTERS)
-            HStack(spacing: 3) {
-                ForEach(PinFilter.allCases) { option in
-                    let isSelected = pinFilter == option
-                    Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            pinFilter = option
-                            selectedPin = nil
-                        }
-                        Haptics.lightTap()
-                    } label: {
-                        Text(option.rawValue)
-                            .font(RoastTypography.spaceMono(9.5, bold: isSelected))
-                            .tracking(0.5)
-                            .foregroundStyle(RoastPalette.darkInk)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 6)
-                            .background(
-                                isSelected ? RoastPalette.eucalyptus : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6)
-                            )
+    private var controlsBar: some View {
+        HStack(spacing: 3) {
+            ForEach(PinFilter.allCases) { option in
+                let isSelected = pinFilter == option
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                        pinFilter = option
+                        selectedPin = nil
                     }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .background(RoastPalette.wholeWheat.opacity(0.95), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9)
-                    .strokeBorder(RoastPalette.darkInk.opacity(0.28), lineWidth: 1)
-            )
-        }
-    }
-
-    // MARK: - Secondary Controls (Spin, 1 vs 2 Pin Colors, Satellite vs Atlas, Reset Zoom)
-
-    private var controlsOverlayBar: some View {
-        HStack(spacing: 8) {
-            // Spin / Pause button
-            hudPillButton(
-                icon: isAutoRotating ? "pause.fill" : "play.fill",
-                title: isAutoRotating ? "SPINNING" : "SPIN"
-            ) {
-                if !isAutoRotating {
-                    selectedPin = nil
-                }
-                isAutoRotating.toggle()
-            }
-
-            // Pin Color Mode experiment toggle (2 COLORS vs 1 COLOR)
-            hudPillButton(
-                icon: "paintpalette",
-                title: pinColorMode.rawValue
-            ) {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    pinColorMode = (pinColorMode == .twoTone) ? .unified : .twoTone
-                }
-            }
-
-            // Globe Style toggle
-            hudPillButton(
-                icon: useSatelliteStyle ? "globe.americas.fill" : "map",
-                title: useSatelliteStyle ? "EARTH" : "ATLAS"
-            ) {
-                useSatelliteStyle.toggle()
-            }
-
-            Spacer()
-
-            // Zoom back out to full globe
-            Button {
-                Haptics.lightTap()
-                selectedPin = nil
-                withAnimation(.easeInOut(duration: 0.65)) {
-                    cameraPosition = .camera(
-                        MapCamera(
-                            centerCoordinate: CLLocationCoordinate2D(latitude: 26.0, longitude: currentLongitude),
-                            distance: 24_000_000,
-                            heading: 0,
-                            pitch: 0
+                    Haptics.lightTap()
+                } label: {
+                    Text(option.rawValue)
+                        .font(RoastTypography.spaceMono(9, bold: isSelected))
+                        .tracking(0.4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .foregroundStyle(RoastPalette.darkInk)
+                        .background(
+                            isSelected ? RoastPalette.eucalyptus : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6)
                         )
-                    )
                 }
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(RoastPalette.darkInk)
-                    .frame(width: 30, height: 30)
-                    .background(RoastPalette.wholeWheat.opacity(0.92), in: Circle())
-                    .overlay(Circle().strokeBorder(RoastPalette.darkInk.opacity(0.26), lineWidth: 0.9))
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Zoom Out to Globe")
         }
+        .padding(3)
+        .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9)
+                .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 1)
+        )
     }
 
-    private func hudPillButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.lightTap()
-            action()
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .bold))
-                Text(title)
-                    .font(RoastTypography.spaceMono(9, bold: true))
-                    .tracking(0.6)
-            }
-            .foregroundStyle(RoastPalette.darkInk)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(RoastPalette.wholeWheat.opacity(0.92), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(
-                RoundedRectangle(cornerRadius: 7)
-                    .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 0.9)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Pin Markers
-
-    private func pinFillColor(for pin: GlobePin) -> Color {
-        switch pinColorMode {
-        case .twoTone:
-            return pin.isCafe ? RoastPalette.roastedPeach : RoastPalette.eucalyptus
-        case .unified:
-            return RoastPalette.cream
-        }
-    }
-
-    private func globePinMarker(for pin: GlobePin) -> some View {
-        let isSelected = selectedPin == pin
-        let fill = pinFillColor(for: pin)
-
-        return VStack(spacing: 0) {
-            ZStack {
-                Circle()
-                    .fill(fill)
-                    .frame(width: isSelected ? 36 : 28, height: isSelected ? 36 : 28)
-                    .overlay(
-                        Circle()
-                            .strokeBorder(RoastPalette.darkInk, lineWidth: isSelected ? 2.0 : 1.3)
-                    )
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                RoastPalette.darkInk.opacity(0.35),
-                                style: StrokeStyle(lineWidth: 0.7, dash: [2.5, 2])
-                            )
-                            .padding(3)
-                    )
-
-                Image(systemName: pin.isCafe ? "cup.and.saucer.fill" : "flame.fill")
-                    .font(.system(size: isSelected ? 14 : 11, weight: .bold))
-                    .foregroundStyle(RoastPalette.darkInk)
-            }
-            .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
-
-            // Tiny pointer stem
-            TrianglePointer()
-                .fill(RoastPalette.darkInk)
-                .frame(width: 8, height: 5)
-                .offset(y: -1)
-        }
-        .scaleEffect(isSelected ? 1.12 : 1.0)
-        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isSelected)
-    }
-
-    // MARK: - Bottom Legend Strip
+    // MARK: - Bottom Legend
 
     private var bottomLegendStrip: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if isResolvingMetadata {
                 HStack(spacing: 6) {
                     ProgressView()
@@ -399,26 +301,21 @@ struct GlobeView: View {
                         .foregroundStyle(RoastPalette.darkInk)
                 }
             } else {
-                legendDot(
-                    color: pinColorMode == .twoTone ? RoastPalette.roastedPeach : RoastPalette.cream,
-                    icon: "cup.and.saucer.fill",
-                    label: "\(cafePins.count) CAFES"
-                )
-                Text("·")
-                    .foregroundStyle(RoastPalette.darkInk.opacity(0.4))
-                legendDot(
-                    color: pinColorMode == .twoTone ? RoastPalette.eucalyptus : RoastPalette.cream,
-                    icon: "flame.fill",
-                    label: "\(roasterPins.count) ROASTERS"
-                )
+                legendPushPin(kind: .cafe, label: "\(cafePins.count) CAFES")
+                Text("·").foregroundStyle(RoastPalette.darkInk.opacity(0.35))
+                legendPushPin(kind: .roaster, label: "\(roasterPins.count) ROASTERS")
+                if !unchartedPins.isEmpty {
+                    Text("·").foregroundStyle(RoastPalette.darkInk.opacity(0.35))
+                    legendPushPin(kind: .uncharted, label: "\(unchartedPins.count) UNCHARTED")
+                }
 
                 if unresolvedCount > 0 {
-                    Spacer()
+                    Spacer(minLength: 4)
                     Button {
                         Task { await resolveAllLocationsFromMetadata() }
                     } label: {
                         Text("LOCATE (\(unresolvedCount))")
-                            .font(RoastTypography.spaceMono(9, bold: true))
+                            .font(RoastTypography.spaceMono(8.5, bold: true))
                             .foregroundStyle(RoastPalette.milkyCoffee)
                             .underline()
                     }
@@ -426,29 +323,20 @@ struct GlobeView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(RoastPalette.wholeWheat.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(RoastPalette.darkInk.opacity(0.26), lineWidth: 1)
-        )
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .letterpressCard(swatch: .linen, cornerRadius: 14)
     }
 
-    private func legendDot(color: Color, icon: String, label: String) -> some View {
-        HStack(spacing: 5) {
-            ZStack {
-                Circle()
-                    .fill(color)
-                    .frame(width: 18, height: 18)
-                    .overlay(Circle().strokeBorder(RoastPalette.darkInk.opacity(0.5), lineWidth: 0.8))
-                Image(systemName: icon)
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(RoastPalette.darkInk)
-            }
+    private func legendPushPin(kind: LowPolyPinRenderer.PinKind, label: String) -> some View {
+        HStack(spacing: 4) {
+            LowPolyPinLegendIcon(kind: kind)
             Text(label)
-                .font(RoastTypography.spaceMono(9.5, bold: true))
-                .tracking(0.6)
+                .font(RoastTypography.spaceMono(8.5, bold: true))
+                .tracking(0.4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(RoastPalette.darkInk)
         }
     }
@@ -460,13 +348,14 @@ struct GlobeView: View {
             switch pin {
             case .cafe(let c): return RoastCardSwatch.forSeed(c.id)
             case .roaster(let r): return RoastCardSwatch.forSeed(r.id)
+            case .uncharted: return .linen
             }
         }()
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(pin.isCafe ? "CAFE" : "ROASTER")
+                    Text(pin.kindLabel)
                         .font(RoastTypography.sectionHeading(9.5))
                         .tracking(1.2)
                         .foregroundStyle(swatch.accentInk)
@@ -510,6 +399,7 @@ struct GlobeView: View {
                     Haptics.lightTap()
                     switch pin {
                     case .cafe(let cafe): openedCafe = cafe
+                    case .uncharted(let cafe): openedUncharted = cafe
                     case .roaster(let roaster): openedRoaster = roaster
                     }
                 } label: {
@@ -518,7 +408,7 @@ struct GlobeView: View {
                 }
                 .buttonStyle(RoastPrimaryButtonStyle(cornerRadius: 9))
 
-                if case .cafe = pin {
+                if pin.kind == .cafe || pin.kind == .uncharted {
                     Button {
                         Haptics.lightTap()
                         showingRouteOptions = true
@@ -545,43 +435,35 @@ struct GlobeView: View {
         }
         .padding(16)
         .letterpressCard(swatch: swatch, cornerRadius: 20)
-        .shadow(color: .black.opacity(0.32), radius: 14, y: 6)
+        .shadow(color: RoastPalette.darkInk.opacity(0.22), radius: 14, y: 6)
     }
 
     // MARK: - Helpers
 
-    /// Slightly nudges a Roaster pin when it shares identical coordinates with a Cafe pin
-    /// in `ALL` mode so both pins stay visible and individually tappable.
     private func displayCoordinate(for pin: GlobePin) -> CLLocationCoordinate2D? {
         guard let coord = pin.coordinate else { return nil }
         if pinFilter == .all, case .roaster = pin {
-            let collidesWithCafe = cafePins.contains { cafePin in
-                guard let c = cafePin.coordinate else { return false }
-                return abs(c.latitude - coord.latitude) < 0.001 && abs(c.longitude - coord.longitude) < 0.001
+            let collides = (cafePins + unchartedPins).contains { other in
+                guard let c = other.coordinate else { return false }
+                return abs(c.latitude - coord.latitude) < 1.2 && abs(c.longitude - coord.longitude) < 1.2
             }
-            if collidesWithCafe {
-                return CLLocationCoordinate2D(latitude: coord.latitude + 0.0025, longitude: coord.longitude + 0.003)
+            if collides {
+                return CLLocationCoordinate2D(latitude: coord.latitude + 1.4, longitude: coord.longitude + 1.8)
             }
         }
         return coord
     }
 
-    private func selectPin(_ pin: GlobePin, at coordinate: CLLocationCoordinate2D) {
+    private func focusOnPin(_ pin: GlobePin) {
         Haptics.lightTap()
         isAutoRotating = false
-        currentLongitude = coordinate.longitude
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
             selectedPin = pin
-        }
-        withAnimation(.easeInOut(duration: 0.7)) {
-            cameraPosition = .camera(
-                MapCamera(
-                    centerCoordinate: coordinate,
-                    distance: 850_000,
-                    heading: 0,
-                    pitch: 20
-                )
-            )
+            if let coord = pin.coordinate {
+                centerLatitude = min(65, max(-65, coord.latitude))
+                centerLongitude = coord.longitude
+                zoomScale = max(zoomScale, 1.35)
+            }
         }
     }
 
@@ -594,33 +476,5 @@ struct GlobeView: View {
             context: modelContext
         )
         isResolvingMetadata = false
-    }
-
-    private func runAutoRotationLoop() async {
-        while !Task.isCancelled && isAutoRotating {
-            try? await Task.sleep(for: .milliseconds(45))
-            guard !Task.isCancelled && isAutoRotating else { break }
-            currentLongitude += 0.38
-            if currentLongitude > 180 { currentLongitude -= 360 }
-            cameraPosition = .camera(
-                MapCamera(
-                    centerCoordinate: CLLocationCoordinate2D(latitude: 24.0, longitude: currentLongitude),
-                    distance: 24_000_000,
-                    heading: 0,
-                    pitch: 0
-                )
-            )
-        }
-    }
-}
-
-private struct TrianglePointer: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.closeSubpath()
-        return path
     }
 }

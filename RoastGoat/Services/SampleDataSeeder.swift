@@ -131,6 +131,35 @@ enum SampleDataSeeder {
             createdAt: Date().addingTimeInterval(-3600 * 24 * 8)
         )
 
+        // Starter Uncharted Cafes (wishlist spots not yet visited)
+        let prolog = Cafe(
+            isUncharted: true,
+            wishlistNotes: "Everyone raves about their Vesterbro corner vibe and light Nordic espresso.",
+            name: "Prolog Coffee Bar",
+            city: "Copenhagen",
+            neighborhood: "Kødbyen",
+            countryCode: "DK",
+            latitude: 55.6697,
+            longitude: 12.5608,
+            vibes: ["sit-in", "sunlit"],
+            favoriteDrinks: ["seasonal espresso", "oat cortado"],
+            createdAt: Date().addingTimeInterval(-3600 * 24 * 2)
+        )
+
+        let glitch = Cafe(
+            isUncharted: true,
+            wishlistNotes: "Must-visit for rare Panama Gesha and Colombian anaerobic pour overs in Jimbocho.",
+            name: "Glitch Coffee & Roasters",
+            city: "Tokyo",
+            neighborhood: "Jimbocho",
+            countryCode: "JP",
+            latitude: 35.6946,
+            longitude: 139.7595,
+            vibes: ["tiny", "experimental"],
+            favoriteDrinks: ["single-origin pour over", "tasting flight"],
+            createdAt: Date().addingTimeInterval(-3600 * 24 * 4)
+        )
+
         // Starter Roasts + Recipes (tagged to their cafes & roasters)
         let b1 = Bean(
             name: "Worka Sakaro",
@@ -241,7 +270,7 @@ enum SampleDataSeeder {
         )
 
         [sey, laCabra, onyx, dak].forEach { context.insert($0) }
-        [seyCafe, laCabraEV, laCabraSoho, dakCafe].forEach { context.insert($0) }
+        [seyCafe, laCabraEV, laCabraSoho, dakCafe, prolog, glitch].forEach { context.insert($0) }
         [b1, b2, b3, b4].forEach { context.insert($0) }
         context.insert(b1Note)
     }

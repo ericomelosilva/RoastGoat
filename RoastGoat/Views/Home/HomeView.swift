@@ -4,65 +4,103 @@ import SwiftUI
 enum HomeTab: String, CaseIterable, Identifiable {
     case roastsAndRecipes = "ROASTS + RECIPES"
     case cafes = "CAFES"
+    case uncharted = "UNCHARTED"
 
     var id: String { rawValue }
 }
 
-/// Main Home Screen supporting both live decks (`Roasts + Recipes` & `Cafes`),
-/// stackable filters with spring deck-reshuffle animations, Roaster Profiles,
-/// and the 3D Globe button.
+/// Main Home Screen supporting all three decks (`Roasts + Recipes`, `Cafes`, and `Uncharted`),
+/// with clean two-row top chrome so all 3 tabs fit effortlessly, filter reshuffle animations,
+/// Roaster Profiles, and the interactive 3D Natural Earth Globe.
 struct HomeView: View {
     let isCloudSyncActive: Bool
 
     @Environment(\.modelContext) private var modelContext
 
     @Query(sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
-    @Query(sort: \Cafe.createdAt, order: .reverse) private var cafes: [Cafe]
+    @Query(sort: \Cafe.createdAt, order: .reverse) private var allCafes: [Cafe]
     @Query(sort: \Roaster.name) private var roasters: [Roaster]
 
     @State private var selectedTab: HomeTab = .roastsAndRecipes
     @State private var beanFilter = BeanFilter()
     @State private var cafeFilter = CafeFilter()
+    @State private var unchartedFilter = CafeFilter()
     @State private var beanShuffleTrigger = 0
     @State private var cafeShuffleTrigger = 0
+    @State private var unchartedShuffleTrigger = 0
 
     @State private var selectedBean: Bean?
     @State private var selectedCafe: Cafe?
+    @State private var selectedUncharted: Cafe?
+
     @State private var showingNewBean = false
     @State private var showingNewCafe = false
+    @State private var showingNewUncharted = false
+
     @State private var showingBeanFilterSheet = false
     @State private var showingCafeFilterSheet = false
+    @State private var showingUnchartedFilterSheet = false
+
     @State private var showingRoasters = false
     @State private var showingSettings = false
     @State private var showingOptionsMenu = false
     @State private var showingGlobeView = false
+    @State private var showingShareSubDeck = false
+
+    private var visitedCafes: [Cafe] {
+        allCafes.filter { !$0.isUncharted }
+    }
+
+    private var unchartedCafes: [Cafe] {
+        allCafes.filter { $0.isUncharted }
+    }
 
     private var filteredBeans: [Bean] {
         beanFilter.apply(to: beans)
     }
 
-    private var filteredCafes: [Cafe] {
-        cafeFilter.apply(to: cafes)
+    private var filteredVisitedCafes: [Cafe] {
+        cafeFilter.apply(to: visitedCafes)
+    }
+
+    private var filteredUnchartedCafes: [Cafe] {
+        unchartedFilter.apply(to: unchartedCafes)
     }
 
     private var activeFilterIsActive: Bool {
-        selectedTab == .roastsAndRecipes ? beanFilter.isActive : cafeFilter.isActive
+        switch selectedTab {
+        case .roastsAndRecipes: beanFilter.isActive
+        case .cafes: cafeFilter.isActive
+        case .uncharted: unchartedFilter.isActive
+        }
     }
 
     private var activeFilterCount: Int {
-        selectedTab == .roastsAndRecipes ? beanFilter.activeCount : cafeFilter.activeCount
+        switch selectedTab {
+        case .roastsAndRecipes: beanFilter.activeCount
+        case .cafes: cafeFilter.activeCount
+        case .uncharted: unchartedFilter.activeCount
+        }
     }
 
     private var canShuffleCurrentDeck: Bool {
-        selectedTab == .roastsAndRecipes ? filteredBeans.count > 1 : filteredCafes.count > 1
+        switch selectedTab {
+        case .roastsAndRecipes: filteredBeans.count > 1
+        case .cafes: filteredVisitedCafes.count > 1
+        case .uncharted: filteredUnchartedCafes.count > 1
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
-                .padding(.horizontal, 14)
+            topActionRow
+                .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 8)
+                .padding(.bottom, 10)
+
+            tabStrip
+                .padding(.horizontal, 16)
+                .padding(.bottom, 9)
 
             ledgerIndexStrip
                 .padding(.horizontal, 16)
@@ -73,7 +111,11 @@ struct HomeView: View {
                     .padding(.bottom, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
             } else if selectedTab == .cafes && cafeFilter.isActive {
-                activeCafeFilterChips
+                activeCafeFilterChips(filter: $cafeFilter)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            } else if selectedTab == .uncharted && unchartedFilter.isActive {
+                activeCafeFilterChips(filter: $unchartedFilter)
                     .padding(.bottom, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -85,17 +127,23 @@ struct HomeView: View {
         }
         .background(PassportPaperBackground())
         .preferredColorScheme(.light)
-        .sheet(item: $selectedBean) { bean in
+        .fullScreenCover(item: $selectedBean) { bean in
             BeanDetailView(bean: bean)
         }
-        .sheet(item: $selectedCafe) { cafe in
+        .fullScreenCover(item: $selectedCafe) { cafe in
             CafeDetailView(cafe: cafe)
         }
-        .sheet(isPresented: $showingNewBean) {
+        .fullScreenCover(item: $selectedUncharted) { cafe in
+            UnchartedDetailView(cafe: cafe)
+        }
+        .fullScreenCover(isPresented: $showingNewBean) {
             BeanEditorView()
         }
-        .sheet(isPresented: $showingNewCafe) {
+        .fullScreenCover(isPresented: $showingNewCafe) {
             CafeEditorView()
+        }
+        .fullScreenCover(isPresented: $showingNewUncharted) {
+            UnchartedEditorView()
         }
         .sheet(isPresented: $showingBeanFilterSheet) {
             BeanFilterSheet(
@@ -108,15 +156,23 @@ struct HomeView: View {
         .sheet(isPresented: $showingCafeFilterSheet) {
             CafeFilterSheet(
                 filter: $cafeFilter,
-                allCafes: cafes,
+                allCafes: visitedCafes,
                 allRoasters: roasters,
                 onFilterChanged: { triggerCurrentDeckReshuffle() }
             )
         }
-        .sheet(isPresented: $showingRoasters) {
+        .sheet(isPresented: $showingUnchartedFilterSheet) {
+            CafeFilterSheet(
+                filter: $unchartedFilter,
+                allCafes: unchartedCafes,
+                allRoasters: roasters,
+                onFilterChanged: { triggerCurrentDeckReshuffle() }
+            )
+        }
+        .fullScreenCover(isPresented: $showingRoasters) {
             RoasterListSheet()
         }
-        .sheet(isPresented: $showingSettings) {
+        .fullScreenCover(isPresented: $showingSettings) {
             SettingsView(isCloudSyncActive: isCloudSyncActive)
         }
         .sheet(isPresented: $showingOptionsMenu) {
@@ -125,156 +181,182 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showingGlobeView) {
             GlobeView()
         }
+        .fullScreenCover(isPresented: $showingShareSubDeck) {
+            ShareSubDeckSheet(
+                currentDeckCollection: currentTabSubDeck,
+                allBeans: beans,
+                allCafes: allCafes,
+                allRoasters: roasters
+            )
+        }
     }
 
-    // MARK: - Top Navigation Bar (Page 1 Wireframe)
+    // MARK: - Top Row: [Globe]   ROAST GOAT   (+) (...)
 
-    private var topBar: some View {
-        HStack(spacing: 8) {
-            // Far-left circular Globe stamp button
-            Button {
-                Haptics.lightTap()
-                showingGlobeView = true
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(RoastPalette.softLinen)
-                    Circle()
-                        .strokeBorder(
-                            RoastPalette.darkInk.opacity(0.50),
-                            style: StrokeStyle(lineWidth: 1.0, dash: [3, 2.2])
-                        )
-                    Circle()
-                        .strokeBorder(RoastPalette.darkInk.opacity(0.22), lineWidth: 0.7)
-                        .padding(3)
-                    Image(systemName: "globe.americas")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(RoastPalette.darkInk)
-                }
-                .frame(width: 38, height: 38)
-                .rotationEffect(.degrees(-5))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Globe View")
+    private var topActionRow: some View {
+        ZStack {
+            Text("ROAST GOAT")
+                .font(RoastTypography.spaceMono(14, bold: true))
+                .tracking(2.0)
+                .foregroundStyle(RoastPalette.darkInk)
 
-            // Center stitched tabs (`ROASTS + RECIPES` | `CAFES`)
-            HStack(spacing: 3) {
-                tabButton(.roastsAndRecipes)
-                tabButton(.cafes)
-            }
-            .padding(3)
-            .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 1)
-            )
-
-            Spacer(minLength: 2)
-
-            // (+) Log New Bean or Cafe depending on active tab
-            Button {
-                Haptics.mediumTap()
-                if selectedTab == .roastsAndRecipes {
-                    showingNewBean = true
-                } else {
-                    showingNewCafe = true
-                }
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .bold))
-            }
-            .buttonStyle(RoastCircleAccentButtonStyle(size: 38))
-            .accessibilityLabel(selectedTab == .roastsAndRecipes ? "Log New Roast" : "Log New Cafe")
-
-            // (...) Options drawer trigger
-            Button {
-                Haptics.lightTap()
-                showingOptionsMenu = true
-            } label: {
-                ZStack(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                Button {
+                    Haptics.lightTap()
+                    showingGlobeView = true
+                } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        Circle()
                             .fill(RoastPalette.softLinen)
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(RoastPalette.darkInk.opacity(0.26), lineWidth: 1)
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        Circle()
                             .strokeBorder(
-                                RoastPalette.darkInk.opacity(0.16),
-                                style: StrokeStyle(lineWidth: 0.7, dash: [3, 2])
+                                RoastPalette.darkInk.opacity(0.50),
+                                style: StrokeStyle(lineWidth: 1.0, dash: [3, 2.2])
                             )
+                        Circle()
+                            .strokeBorder(RoastPalette.darkInk.opacity(0.22), lineWidth: 0.7)
                             .padding(3)
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 14, weight: .bold))
+                        Image(systemName: "globe.americas")
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(RoastPalette.darkInk)
                     }
                     .frame(width: 38, height: 38)
+                    .rotationEffect(.degrees(-5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Globe View")
 
-                    if activeFilterIsActive {
-                        Circle()
-                            .fill(RoastPalette.milkyCoffee)
-                            .frame(width: 9, height: 9)
-                            .overlay(Circle().strokeBorder(RoastPalette.wholeWheat, lineWidth: 1.5))
-                            .offset(x: 2, y: -2)
+                Spacer()
+
+                // (+) Log New Bean, Cafe, or Uncharted spot
+                Button {
+                    Haptics.mediumTap()
+                    switch selectedTab {
+                    case .roastsAndRecipes: showingNewBean = true
+                    case .cafes: showingNewCafe = true
+                    case .uncharted: showingNewUncharted = true
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 15, weight: .bold))
+                }
+                .buttonStyle(RoastCircleAccentButtonStyle(size: 38))
+                .accessibilityLabel("Log New Entry")
+
+                // (...) Options drawer
+                Button {
+                    Haptics.lightTap()
+                    showingOptionsMenu = true
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(RoastPalette.softLinen)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(RoastPalette.darkInk.opacity(0.26), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(
+                                    RoastPalette.darkInk.opacity(0.16),
+                                    style: StrokeStyle(lineWidth: 0.7, dash: [3, 2])
+                                )
+                                .padding(3)
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(RoastPalette.darkInk)
+                        }
+                        .frame(width: 38, height: 38)
+
+                        if activeFilterIsActive {
+                            Circle()
+                                .fill(RoastPalette.milkyCoffee)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(RoastPalette.wholeWheat, lineWidth: 1.5))
+                                .offset(x: 2, y: -2)
+                        }
                     }
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Options")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Options")
         }
     }
 
-    private func tabButton(_ tab: HomeTab) -> some View {
-        let isSelected = selectedTab == tab
-        return Button {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                selectedTab = tab
-            }
-            Haptics.lightTap()
-        } label: {
-            Text(tab.rawValue)
-                .font(RoastTypography.spaceMono(9.5, bold: isSelected))
-                .tracking(0.5)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 7)
-                .foregroundStyle(isSelected ? RoastPalette.darkInk : RoastPalette.secondaryText)
-                .background {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(RoastPalette.eucalyptus)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(
-                                        RoastPalette.darkInk.opacity(0.25),
-                                        style: StrokeStyle(lineWidth: 0.8, dash: [3, 2])
-                                    )
-                                    .padding(1.5)
-                            )
+    // MARK: - Full-Width 3-Tab Strip (ROASTS + RECIPES | CAFES | UNCHARTED)
+
+    private var tabStrip: some View {
+        HStack(spacing: 4) {
+            ForEach(HomeTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        selectedTab = tab
                     }
+                    Haptics.lightTap()
+                } label: {
+                    Text(tab.rawValue)
+                        .font(RoastTypography.spaceMono(9.5, bold: isSelected))
+                        .tracking(0.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(isSelected ? RoastPalette.darkInk : RoastPalette.secondaryText)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(tab == .uncharted ? RoastPalette.unchartedTabFill : RoastPalette.tabFill)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .strokeBorder(
+                                                RoastPalette.darkInk.opacity(0.24),
+                                                style: StrokeStyle(lineWidth: 0.8, dash: [3, 2])
+                                            )
+                                            .padding(1.5)
+                                    )
+                            }
+                        }
                 }
+                .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(3)
+        .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 1)
+        )
     }
 
     // MARK: - Inline Index & Filter Strip
 
     private var ledgerIndexStrip: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Text("ROAST GOAT")
-                    .font(RoastTypography.spaceMono(9.5, bold: true))
-                    .tracking(1.3)
-                    .foregroundStyle(RoastPalette.milkyCoffee)
-                Text("·")
-                    .foregroundStyle(RoastPalette.darkInk.opacity(0.35))
-                Text(ledgerCountLabel)
-                    .font(RoastTypography.spaceMono(9.5))
-                    .tracking(0.8)
-                    .foregroundStyle(RoastPalette.secondaryText)
-            }
+        HStack(spacing: 8) {
+            Text(ledgerCountLabel)
+                .font(RoastTypography.spaceMono(9.5, bold: true))
+                .tracking(1.0)
+                .foregroundStyle(RoastCardSwatch.linen.accentInk)
 
             Spacer()
+
+            if hasEntriesToShare {
+                Button {
+                    Haptics.lightTap()
+                    showingShareSubDeck = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(RoastPalette.darkInk)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(RoastPalette.softLinen.opacity(0.85), in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(RoastPalette.darkInk.opacity(0.26), lineWidth: 0.9)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Share Sub-Deck")
+            }
 
             if canShuffleCurrentDeck {
                 Button {
@@ -301,10 +383,10 @@ struct HomeView: View {
 
             Button {
                 Haptics.lightTap()
-                if selectedTab == .roastsAndRecipes {
-                    showingBeanFilterSheet = true
-                } else {
-                    showingCafeFilterSheet = true
+                switch selectedTab {
+                case .roastsAndRecipes: showingBeanFilterSheet = true
+                case .cafes: showingCafeFilterSheet = true
+                case .uncharted: showingUnchartedFilterSheet = true
                 }
             } label: {
                 HStack(spacing: 5) {
@@ -314,7 +396,7 @@ struct HomeView: View {
                         .font(RoastTypography.spaceMono(9.5, bold: true))
                         .tracking(0.7)
                 }
-                .foregroundStyle(activeFilterIsActive ? RoastPalette.lightInk : RoastPalette.darkInk)
+                .foregroundStyle(activeFilterIsActive ? RoastPalette.onMilkyCoffeeInk : RoastPalette.darkInk)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .background(
@@ -324,7 +406,7 @@ struct HomeView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
                         .strokeBorder(
-                            activeFilterIsActive ? RoastPalette.lightInk.opacity(0.35) : RoastPalette.darkInk.opacity(0.28),
+                            activeFilterIsActive ? RoastPalette.onMilkyCoffeeInk.opacity(0.35) : RoastPalette.darkInk.opacity(0.28),
                             style: StrokeStyle(lineWidth: 0.9, dash: activeFilterIsActive ? [3, 2] : [])
                         )
                 )
@@ -336,19 +418,21 @@ struct HomeView: View {
     private var ledgerCountLabel: String {
         switch selectedTab {
         case .roastsAndRecipes:
-            if beanFilter.isActive {
-                return "\(filteredBeans.count)/\(beans.count) ROASTS"
-            }
-            return String(format: "%02d ROASTS", beans.count)
+            return beanFilter.isActive
+                ? "\(filteredBeans.count)/\(beans.count) ROASTS"
+                : String(format: "%02d ROASTS", beans.count)
         case .cafes:
-            if cafeFilter.isActive {
-                return "\(filteredCafes.count)/\(cafes.count) CAFES"
-            }
-            return String(format: "%02d CAFES", cafes.count)
+            return cafeFilter.isActive
+                ? "\(filteredVisitedCafes.count)/\(visitedCafes.count) CAFES"
+                : String(format: "%02d CAFES", visitedCafes.count)
+        case .uncharted:
+            return unchartedFilter.isActive
+                ? "\(filteredUnchartedCafes.count)/\(unchartedCafes.count) UNCHARTED"
+                : String(format: "%02d UNCHARTED", unchartedCafes.count)
         }
     }
 
-    // MARK: - Active Stackable Filter Chips
+    // MARK: - Active Filter Chips
 
     private var activeBeanFilterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -386,39 +470,39 @@ struct HomeView: View {
         }
     }
 
-    private var activeCafeFilterChips: some View {
+    private func activeCafeFilterChips(filter: Binding<CafeFilter>) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(cafeFilter.cities).sorted(), id: \.self) { city in
+                ForEach(Array(filter.wrappedValue.cities).sorted(), id: \.self) { city in
                     stampFilterChip(badge: CityStampView.code(for: city), title: city) {
-                        cafeFilter.cities.remove(city)
+                        filter.wrappedValue.cities.remove(city)
                         triggerCurrentDeckReshuffle()
                     }
                 }
 
-                ForEach(Array(cafeFilter.vibes).sorted(), id: \.self) { vibe in
+                ForEach(Array(filter.wrappedValue.vibes).sorted(), id: \.self) { vibe in
                     stampFilterChip(badge: "VIBE", title: vibe) {
-                        cafeFilter.vibes.remove(vibe)
+                        filter.wrappedValue.vibes.remove(vibe)
                         triggerCurrentDeckReshuffle()
                     }
                 }
 
-                ForEach(roasters.filter { cafeFilter.roasterIDs.contains($0.id) }) { roaster in
+                ForEach(roasters.filter { filter.wrappedValue.roasterIDs.contains($0.id) }) { roaster in
                     stampFilterChip(badge: "RST", title: roaster.name) {
-                        cafeFilter.roasterIDs.remove(roaster.id)
+                        filter.wrappedValue.roasterIDs.remove(roaster.id)
                         triggerCurrentDeckReshuffle()
                     }
                 }
 
-                ForEach(RatingTier.allCases.filter { cafeFilter.ratings.contains($0) }) { tier in
+                ForEach(RatingTier.allCases.filter { filter.wrappedValue.ratings.contains($0) }) { tier in
                     stampFilterChip(badge: tier.label, title: nil) {
-                        cafeFilter.ratings.remove(tier)
+                        filter.wrappedValue.ratings.remove(tier)
                         triggerCurrentDeckReshuffle()
                     }
                 }
 
                 clearFiltersButton {
-                    cafeFilter.clearAll()
+                    filter.wrappedValue.clearAll()
                     triggerCurrentDeckReshuffle()
                 }
             }
@@ -433,7 +517,7 @@ struct HomeView: View {
             Text("CLEAR")
                 .font(RoastTypography.spaceMono(9.5, bold: true))
                 .tracking(0.8)
-                .foregroundStyle(RoastPalette.milkyCoffee)
+                .foregroundStyle(RoastCardSwatch.linen.accentInk)
                 .underline()
         }
         .buttonStyle(.plain)
@@ -441,25 +525,26 @@ struct HomeView: View {
     }
 
     private func stampFilterChip(badge: String, title: String?, onRemove: @escaping () -> Void) -> some View {
-        Button(action: onRemove) {
+        let fg = RoastPalette.onMilkyCoffeeInk
+        return Button(action: onRemove) {
             HStack(spacing: 6) {
                 Text(badge)
                     .font(RoastTypography.spaceMono(9.5, bold: true))
                     .tracking(0.6)
-                    .foregroundStyle(RoastPalette.lightInk)
+                    .foregroundStyle(fg)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
-                    .background(RoastPalette.darkInk.opacity(0.28), in: RoundedRectangle(cornerRadius: 4))
+                    .background(fg.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
 
                 if let title {
                     Text(title)
                         .font(RoastTypography.workSans(12, weight: .medium))
-                        .foregroundStyle(RoastPalette.lightInk)
+                        .foregroundStyle(fg)
                 }
 
                 Image(systemName: "xmark")
                     .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(RoastPalette.lightInk.opacity(0.8))
+                    .foregroundStyle(fg.opacity(0.8))
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
@@ -467,7 +552,7 @@ struct HomeView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .strokeBorder(
-                        RoastPalette.lightInk.opacity(0.32),
+                        fg.opacity(0.32),
                         style: StrokeStyle(lineWidth: 0.8, dash: [3, 2])
                     )
                     .padding(1.5)
@@ -500,19 +585,37 @@ struct HomeView: View {
             }
 
         case .cafes:
-            if cafes.isEmpty {
+            if visitedCafes.isEmpty {
                 emptyCafesState
-            } else if filteredCafes.isEmpty {
+            } else if filteredVisitedCafes.isEmpty {
                 noFilterMatchesState {
                     cafeFilter.clearAll()
                     triggerCurrentDeckReshuffle()
                 }
             } else {
                 WalletCafeDeckView(
-                    cafes: filteredCafes,
+                    cafes: filteredVisitedCafes,
                     shuffleTrigger: cafeShuffleTrigger,
                     onSelect: { cafe in
                         selectedCafe = cafe
+                    }
+                )
+            }
+
+        case .uncharted:
+            if unchartedCafes.isEmpty {
+                emptyUnchartedState
+            } else if filteredUnchartedCafes.isEmpty {
+                noFilterMatchesState {
+                    unchartedFilter.clearAll()
+                    triggerCurrentDeckReshuffle()
+                }
+            } else {
+                WalletUnchartedDeckView(
+                    cafes: filteredUnchartedCafes,
+                    shuffleTrigger: unchartedShuffleTrigger,
+                    onSelect: { cafe in
+                        selectedUncharted = cafe
                     }
                 )
             }
@@ -522,20 +625,15 @@ struct HomeView: View {
     private var emptyRoastsState: some View {
         VStack(spacing: 18) {
             Spacer()
-
             VStack(spacing: 16) {
                 OriginStampView(countryCode: "ET", ink: RoastPalette.milkyCoffee, size: 58)
-
                 Text("YOUR ROAST DECK")
                     .font(RoastTypography.cardTitle(18))
-                    .tracking(0.8)
                     .foregroundStyle(RoastPalette.darkInk)
-
                 Text("Catalog your favorite bags, dial in brew recipes, and write Mad Libs reviews.")
                     .font(RoastTypography.madLibsProse(14.5))
                     .foregroundStyle(RoastPalette.secondaryText)
                     .multilineTextAlignment(.center)
-
                 VStack(spacing: 10) {
                     Button {
                         showingNewBean = true
@@ -561,7 +659,6 @@ struct HomeView: View {
             .padding(24)
             .letterpressCard(swatch: .linen, cornerRadius: 22)
             .padding(.horizontal, 24)
-
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -570,48 +667,54 @@ struct HomeView: View {
     private var emptyCafesState: some View {
         VStack(spacing: 18) {
             Spacer()
-
             VStack(spacing: 16) {
                 CityStampView(city: "New York", countryCode: "US", ink: RoastPalette.milkyCoffee)
-
                 Text("YOUR CAFE DECK")
                     .font(RoastTypography.cardTitle(18))
-                    .tracking(0.8)
                     .foregroundStyle(RoastPalette.darkInk)
-
                 Text("Track favorite coffee shops by city, tag vibes & drinks, link multiple locations, and write Mad Libs reviews.")
                     .font(RoastTypography.madLibsProse(14.5))
                     .foregroundStyle(RoastPalette.secondaryText)
                     .multilineTextAlignment(.center)
-
-                VStack(spacing: 10) {
-                    Button {
-                        showingNewCafe = true
-                    } label: {
-                        Label("LOG FIRST CAFE", systemImage: "plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(RoastPrimaryButtonStyle())
-
-                    if beans.isEmpty {
-                        Button {
-                            SampleDataSeeder.seedSampleRoasts(into: modelContext)
-                            try? modelContext.save()
-                            triggerCurrentDeckReshuffle()
-                        } label: {
-                            Text("LOAD STARTER ROASTS & CAFES")
-                                .font(RoastTypography.spaceMono(10.5, bold: true))
-                                .tracking(0.7)
-                                .foregroundStyle(RoastPalette.milkyCoffee)
-                        }
-                        .padding(.top, 4)
-                    }
+                Button {
+                    showingNewCafe = true
+                } label: {
+                    Label("LOG FIRST CAFE", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(RoastPrimaryButtonStyle())
             }
             .padding(24)
             .letterpressCard(swatch: .linen, cornerRadius: 22)
             .padding(.horizontal, 24)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
 
+    private var emptyUnchartedState: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            VStack(spacing: 16) {
+                CityStampView(city: "Tokyo", countryCode: "JP", ink: RoastPalette.milkyCoffee)
+                Text("UNCHARTED SPOTS")
+                    .font(RoastTypography.cardTitle(18))
+                    .foregroundStyle(RoastPalette.darkInk)
+                Text("Save cafes you want to visit with just the basics—then upgrade them into full Cafe cards once you go.")
+                    .font(RoastTypography.madLibsProse(14.5))
+                    .foregroundStyle(RoastPalette.secondaryText)
+                    .multilineTextAlignment(.center)
+                Button {
+                    showingNewUncharted = true
+                } label: {
+                    Label("ADD UNCHARTED SPOT", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(RoastPrimaryButtonStyle())
+            }
+            .padding(24)
+            .letterpressCard(swatch: .linen, cornerRadius: 22)
+            .padding(.horizontal, 24)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -645,7 +748,7 @@ struct HomeView: View {
     private var optionsMenuSheet: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PassportSheetHeader(title: "Options") {
+                PassportSheetHeader(title: "Options", showDrawerHandle: true) {
                     EmptyView()
                 } trailing: {
                     PassportToolbarButton(title: "Done", prominent: true) {
@@ -659,15 +762,26 @@ struct HomeView: View {
                         title: activeFilterIsActive ? "FILTER DECK (\(activeFilterCount))" : "FILTER DECK",
                         subtitle: selectedTab == .roastsAndRecipes
                             ? "Filter by origin, roaster, and rating"
-                            : "Filter by city, vibe, roaster, and rating"
+                            : "Filter by city, vibe, and roaster"
                     ) {
                         showingOptionsMenu = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                            if selectedTab == .roastsAndRecipes {
-                                showingBeanFilterSheet = true
-                            } else {
-                                showingCafeFilterSheet = true
+                            switch selectedTab {
+                            case .roastsAndRecipes: showingBeanFilterSheet = true
+                            case .cafes: showingCafeFilterSheet = true
+                            case .uncharted: showingUnchartedFilterSheet = true
                             }
+                        }
+                    }
+
+                    optionRow(
+                        icon: "square.and.arrow.up",
+                        title: "SHARE SUB-DECK",
+                        subtitle: "Share a city, origin, region, roaster, or filtered guide"
+                    ) {
+                        showingOptionsMenu = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            showingShareSubDeck = true
                         }
                     }
 
@@ -698,7 +812,7 @@ struct HomeView: View {
                     optionRow(
                         icon: "gearshape",
                         title: "SETTINGS",
-                        subtitle: "iCloud private sync status & starter deck"
+                        subtitle: "Palettes, iCloud private sync & starter deck"
                     ) {
                         showingOptionsMenu = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -713,7 +827,7 @@ struct HomeView: View {
             .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.height(390)])
+        .roastDrawerPresentation(detents: [.height(472)])
     }
 
     private func optionRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
@@ -757,11 +871,39 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    private var hasEntriesToShare: Bool {
+        !beans.isEmpty || !allCafes.isEmpty
+    }
+
+    private var currentTabSubDeck: SubDeckCollection? {
+        switch selectedTab {
+        case .roastsAndRecipes:
+            guard !filteredBeans.isEmpty else { return nil }
+            return SubDeckCollection.forFilteredBeans(filteredBeans, filter: beanFilter, roasters: roasters)
+        case .cafes:
+            guard !filteredVisitedCafes.isEmpty else { return nil }
+            return SubDeckCollection.forFilteredCafes(
+                filteredVisitedCafes,
+                filter: cafeFilter,
+                roasters: roasters,
+                isUncharted: false
+            )
+        case .uncharted:
+            guard !filteredUnchartedCafes.isEmpty else { return nil }
+            return SubDeckCollection.forFilteredCafes(
+                filteredUnchartedCafes,
+                filter: unchartedFilter,
+                roasters: roasters,
+                isUncharted: true
+            )
+        }
+    }
+
     private func triggerCurrentDeckReshuffle() {
-        if selectedTab == .roastsAndRecipes {
-            beanShuffleTrigger += 1
-        } else {
-            cafeShuffleTrigger += 1
+        switch selectedTab {
+        case .roastsAndRecipes: beanShuffleTrigger += 1
+        case .cafes: cafeShuffleTrigger += 1
+        case .uncharted: unchartedShuffleTrigger += 1
         }
     }
 }

@@ -15,10 +15,11 @@ struct BeanEditorView: View {
 
     let beanToEdit: Bean?
 
-    // Photo
+    // Photo & Automatic Bag Label OCR
     @State private var bagPhotoData: Data?
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showingCamera = false
+    @State private var isScanningBag = false
 
     // Info
     @State private var name = ""
@@ -115,6 +116,7 @@ struct BeanEditorView: View {
                         await MainActor.run {
                             bagPhotoData = compressed
                         }
+                        await scanBagPhotoAndFill(compressed)
                     }
                 }
             }
@@ -125,6 +127,9 @@ struct BeanEditorView: View {
                 CameraPickerView { image in
                     if let compressed = ImageCompressor.compress(image) {
                         bagPhotoData = compressed
+                        Task {
+                            await scanBagPhotoAndFill(compressed)
+                        }
                     }
                 }
                 .ignoresSafeArea()
@@ -136,7 +141,7 @@ struct BeanEditorView: View {
 
     private var bagPhotoSection: some View {
         VStack(spacing: 12) {
-            ZStack {
+            ZStack(alignment: .bottomTrailing) {
                 if let data = bagPhotoData, let uiImage = UIImage(data: data) {
                     Image(uiImage: uiImage)
                         .resizable()
@@ -165,6 +170,15 @@ struct BeanEditorView: View {
                             .strokeBorder(style: StrokeStyle(lineWidth: 1.3, dash: [7, 5]))
                             .foregroundStyle(RoastPalette.milkyCoffee.opacity(0.55))
                     )
+                }
+
+                if isScanningBag {
+                    ProgressView()
+                        .scaleEffect(0.75)
+                        .tint(RoastPalette.darkInk)
+                        .padding(8)
+                        .background(RoastPalette.wholeWheat.opacity(0.9), in: Circle())
+                        .padding(10)
                 }
             }
 
@@ -491,7 +505,88 @@ struct BeanEditorView: View {
         }
     }
 
-    // MARK: - Persistence Logic
+    // MARK: - Persistence & Bag OCR Logic
+
+    private func scanBagPhotoAndFill(_ imageData: Data) async {
+        await MainActor.run {
+            isScanningBag = true
+        }
+
+        let knownNames = roasters.map(\.name)
+        let extracted = await BeanBagScanner.scan(imageData: imageData, knownRoasterNames: knownNames)
+
+        await MainActor.run {
+            var filledAny = false
+
+            if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.name {
+                name = v
+                filledAny = true
+            }
+
+            if selectedRoasterID == nil && newRoasterName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let roasterName = extracted.roasterName {
+                if let match = roasters.first(where: { $0.name.localizedCaseInsensitiveCompare(roasterName) == .orderedSame }) {
+                    selectedRoasterID = match.id
+                } else {
+                    showingNewRoasterField = true
+                    newRoasterName = roasterName
+                }
+                filledAny = true
+            }
+
+            if originCountryCode.isEmpty, let code = extracted.originCountryCode {
+                originCountryCode = code
+                filledAny = true
+            }
+
+            if originRegion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.originRegion {
+                originRegion = v
+                filledAny = true
+            }
+
+            if process.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.process {
+                process = v
+                filledAny = true
+            }
+
+            if altitude.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.altitude {
+                altitude = v
+                filledAny = true
+            }
+
+            if farmer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.farmer {
+                farmer = v
+                filledAny = true
+            }
+
+            if roastLevel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.roastLevel {
+                roastLevel = v
+                showMoreInfo = true
+                filledAny = true
+            }
+
+            if variety.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.variety {
+                variety = v
+                showMoreInfo = true
+                filledAny = true
+            }
+
+            if tastingNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let v = extracted.tastingNotes {
+                tastingNotes = v
+                showMoreInfo = true
+                filledAny = true
+            }
+
+            if let method = extracted.brewMethod, !method.isEmpty {
+                brewMethod = method
+            }
+
+            isScanningBag = false
+            if filledAny {
+                Haptics.lightTap()
+            }
+        }
+    }
 
     private func loadInitialValues() {
         guard let bean = beanToEdit else { return }

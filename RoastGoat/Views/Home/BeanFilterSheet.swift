@@ -25,7 +25,7 @@ struct BeanFilterSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                PassportSheetHeader(title: "Filter Roasts") {
+                PassportSheetHeader(title: "Filter Roasts", showDrawerHandle: true) {
                     if filter.isActive {
                         PassportToolbarButton(title: "Reset") {
                             filter.clearAll()
@@ -178,7 +178,7 @@ struct BeanFilterSheet: View {
             .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.medium, .large])
+        .roastDrawerPresentation(detents: [.medium, .large])
     }
 
     private func passportFilterCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {

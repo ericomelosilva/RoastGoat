@@ -82,10 +82,10 @@ struct RoasterListSheet: View {
             }
             .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $selectedRoaster) { roaster in
+            .fullScreenCover(item: $selectedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
-            .sheet(isPresented: $showingNewRoaster) {
+            .fullScreenCover(isPresented: $showingNewRoaster) {
                 RoasterEditorView()
             }
         }

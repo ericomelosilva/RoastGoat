@@ -139,16 +139,16 @@ struct CafeDetailView: View {
                     refreshShareImage()
                 }
             }
-            .sheet(isPresented: $showingEditor) {
+            .fullScreenCover(isPresented: $showingEditor) {
                 CafeEditorView(cafeToEdit: cafe)
             }
-            .sheet(item: $selectedRoaster) { roaster in
+            .fullScreenCover(item: $selectedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
-            .sheet(item: $selectedSiblingCafe) { sibling in
+            .fullScreenCover(item: $selectedSiblingCafe) { sibling in
                 CafeDetailView(cafe: sibling)
             }
-            .sheet(item: $selectedBean) { bean in
+            .fullScreenCover(item: $selectedBean) { bean in
                 BeanDetailView(bean: bean)
             }
             .confirmationDialog("Route to \(cafe.name)", isPresented: $showingRouteOptions, titleVisibility: .visible) {

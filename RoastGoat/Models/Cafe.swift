@@ -7,6 +7,11 @@ import SwiftData
 final class Cafe {
     var id: UUID = UUID()
 
+    /// `true` for Uncharted wishlist cafes you haven't visited yet (can be upgraded seamlessly to full Cafe cards).
+    var isUncharted: Bool = false
+    /// Lightweight notes for Uncharted cafes (e.g. why it's on your radar, who recommended it).
+    var wishlistNotes: String = ""
+
     // MARK: - Core Details
     var name: String = ""
     var city: String = ""
@@ -54,6 +59,8 @@ final class Cafe {
 
     init(
         id: UUID = UUID(),
+        isUncharted: Bool = false,
+        wishlistNotes: String = "",
         name: String = "",
         city: String = "",
         neighborhood: String = "",
@@ -79,6 +86,8 @@ final class Cafe {
         updatedAt: Date = Date()
     ) {
         self.id = id
+        self.isUncharted = isUncharted
+        self.wishlistNotes = wishlistNotes
         self.name = name
         self.city = city
         self.neighborhood = neighborhood

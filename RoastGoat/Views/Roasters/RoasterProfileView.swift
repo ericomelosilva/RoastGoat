@@ -12,6 +12,7 @@ struct RoasterProfileView: View {
 
     @State private var showingEditor = false
     @State private var showingDeleteConfirm = false
+    @State private var showingShareGuide = false
     @State private var selectedBean: Bean?
     @State private var selectedCafe: Cafe?
 
@@ -27,7 +28,24 @@ struct RoasterProfileView: View {
                         dismiss()
                     }
                 } trailing: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        Button {
+                            Haptics.lightTap()
+                            showingShareGuide = true
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(RoastPalette.darkInk)
+                                .frame(width: 28, height: 28)
+                                .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 6))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(RoastPalette.darkInk.opacity(0.24), lineWidth: 0.9)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Share Roaster Guide")
+
                         PassportToolbarButton(title: "Edit", prominent: true) {
                             showingEditor = true
                         }
@@ -220,14 +238,17 @@ struct RoasterProfileView: View {
             }
             .background(PassportPaperBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showingEditor) {
+            .fullScreenCover(isPresented: $showingEditor) {
                 RoasterEditorView(roasterToEdit: roaster)
             }
-            .sheet(item: $selectedBean) { bean in
+            .fullScreenCover(item: $selectedBean) { bean in
                 BeanDetailView(bean: bean)
             }
-            .sheet(item: $selectedCafe) { cafe in
+            .fullScreenCover(item: $selectedCafe) { cafe in
                 CafeDetailView(cafe: cafe)
+            }
+            .fullScreenCover(isPresented: $showingShareGuide) {
+                ShareSubDeckSheet(fixedCollection: .forRoaster(roaster))
             }
             .alert("Delete this roaster?", isPresented: $showingDeleteConfirm) {
                 Button("Delete", role: .destructive) {

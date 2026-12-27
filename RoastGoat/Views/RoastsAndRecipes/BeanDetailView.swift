@@ -108,13 +108,13 @@ struct BeanDetailView: View {
                     refreshShareImage()
                 }
             }
-            .sheet(isPresented: $showingEditor) {
+            .fullScreenCover(isPresented: $showingEditor) {
                 BeanEditorView(beanToEdit: bean)
             }
-            .sheet(item: $selectedRoaster) { roaster in
+            .fullScreenCover(item: $selectedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
-            .sheet(item: $selectedCafe) { cafe in
+            .fullScreenCover(item: $selectedCafe) { cafe in
                 CafeDetailView(cafe: cafe)
             }
             .alert("Delete this roast?", isPresented: $showingDeleteConfirm) {
