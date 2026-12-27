@@ -102,7 +102,7 @@ struct CafeEditorView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
-                        shopPhotoSection
+                        mapSearchSection
 
                         DottedRule()
 
@@ -110,7 +110,7 @@ struct CafeEditorView: View {
 
                         DottedRule()
 
-                        mapSearchSection
+                        shopPhotoSection
 
                         DottedRule()
 
@@ -310,7 +310,7 @@ struct CafeEditorView: View {
                     } else {
                         Image(systemName: "magnifyingglass")
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(RoastPalette.darkInk)
+                            .foregroundStyle(RoastPalette.onEucalyptusInk)
                             .frame(width: 32, height: 32)
                             .background(RoastPalette.eucalyptus, in: RoundedRectangle(cornerRadius: 8))
                     }
@@ -410,7 +410,7 @@ struct CafeEditorView: View {
                             Text(preset.uppercased())
                                 .font(RoastTypography.specLabel(9.5))
                                 .tracking(0.6)
-                                .foregroundStyle(RoastPalette.darkInk)
+                                .foregroundStyle(selected ? RoastPalette.onEucalyptusInk : RoastPalette.darkInk)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(

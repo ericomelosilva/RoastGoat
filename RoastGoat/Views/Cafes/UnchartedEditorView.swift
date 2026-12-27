@@ -77,7 +77,7 @@ struct UnchartedEditorView: View {
                                     } else {
                                         Image(systemName: "magnifyingglass")
                                             .font(.subheadline.weight(.bold))
-                                            .foregroundStyle(RoastPalette.darkInk)
+                                            .foregroundStyle(RoastPalette.onEucalyptusInk)
                                             .frame(width: 32, height: 32)
                                             .background(RoastPalette.eucalyptus, in: RoundedRectangle(cornerRadius: 8))
                                     }
