@@ -84,16 +84,23 @@ struct GlobeView: View {
 
     @State private var isResolvingMetadata = false
     @State private var selectedDeckPins: [GlobePin] = []
-    @State private var selectedDeckIndex: Int = 0
+    @State private var scrolledPinID: String?
     @State private var openedCafe: Cafe?
     @State private var openedUncharted: Cafe?
     @State private var openedRoaster: Roaster?
     @State private var showingRouteOptions = false
 
+    private var selectedDeckIndex: Int {
+        guard let scrolledPinID,
+              let idx = selectedDeckPins.firstIndex(where: { $0.id == scrolledPinID }) else {
+            return 0
+        }
+        return idx
+    }
+
     private var selectedPin: GlobePin? {
         guard !selectedDeckPins.isEmpty else { return nil }
-        let safeIndex = min(max(selectedDeckIndex, 0), selectedDeckPins.count - 1)
-        return selectedDeckPins[safeIndex]
+        return selectedDeckPins[selectedDeckIndex]
     }
 
     private var cafePins: [GlobePin] {
@@ -220,9 +227,9 @@ struct GlobeView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
                         bottomLegendStrip
+                            .padding(.horizontal, 16)
                     }
                 }
-                .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
             .background(PassportPaperBackground())
@@ -230,9 +237,9 @@ struct GlobeView: View {
             .task {
                 await resolveAllLocationsFromMetadata()
             }
-            .onChange(of: selectedDeckIndex) { _, newIndex in
-                guard selectedDeckPins.indices.contains(newIndex) else { return }
-                let pin = selectedDeckPins[newIndex]
+            .onChange(of: scrolledPinID) { _, newID in
+                guard let newID,
+                      let pin = selectedDeckPins.first(where: { $0.id == newID }) else { return }
                 Haptics.lightTap()
                 if let coord = pin.coordinate {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
@@ -250,20 +257,15 @@ struct GlobeView: View {
             .fullScreenCover(item: $openedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
-            .confirmationDialog(
-                "Route to \(selectedPin?.title ?? "Cafe")",
-                isPresented: $showingRouteOptions,
-                titleVisibility: .visible
-            ) {
-                if let coord = selectedPin?.coordinate, let title = selectedPin?.title {
-                    Button("Open in Apple Maps") {
-                        CafeMapService.routeInAppleMaps(name: title, latitude: coord.latitude, longitude: coord.longitude)
-                    }
-                    Button("Open in Google Maps") {
-                        CafeMapService.routeInGoogleMaps(name: title, latitude: coord.latitude, longitude: coord.longitude)
-                    }
+            .sheet(isPresented: $showingRouteOptions) {
+                if let pin = selectedPin, let coord = pin.coordinate {
+                    RoutePickerSheet(
+                        destinationName: pin.title,
+                        subtitle: pin.subtitle,
+                        latitude: coord.latitude,
+                        longitude: coord.longitude
+                    )
                 }
-                Button("Cancel", role: .cancel) {}
             }
         }
     }
@@ -375,60 +377,39 @@ struct GlobeView: View {
                     Spacer()
 
                     HStack(spacing: 4) {
-                        Button {
-                            guard selectedDeckIndex > 0 else { return }
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                selectedDeckIndex -= 1
-                            }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(selectedDeckIndex > 0 ? RoastPalette.darkInk : RoastPalette.placeholderText)
-                                .frame(width: 24, height: 22)
-                                .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 5))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .strokeBorder(RoastPalette.cardBorder, lineWidth: 0.8)
+                        ForEach(0..<min(selectedDeckPins.count, 8), id: \.self) { idx in
+                            Circle()
+                                .fill(
+                                    idx == selectedDeckIndex
+                                        ? RoastPalette.darkInk
+                                        : RoastPalette.darkInk.opacity(0.24)
                                 )
+                                .frame(width: idx == selectedDeckIndex ? 6 : 4.5, height: idx == selectedDeckIndex ? 6 : 4.5)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(selectedDeckIndex == 0)
-
-                        Button {
-                            guard selectedDeckIndex < selectedDeckPins.count - 1 else { return }
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                selectedDeckIndex += 1
-                            }
-                        } label: {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(selectedDeckIndex < selectedDeckPins.count - 1 ? RoastPalette.darkInk : RoastPalette.placeholderText)
-                                .frame(width: 24, height: 22)
-                                .background(RoastPalette.softLinen, in: RoundedRectangle(cornerRadius: 5))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .strokeBorder(RoastPalette.cardBorder, lineWidth: 0.8)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(selectedDeckIndex >= selectedDeckPins.count - 1)
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 20)
             }
 
             if selectedDeckPins.count == 1, let single = selectedDeckPins.first {
                 selectedPinPreviewCard(single)
+                    .padding(.horizontal, 16)
             } else {
-                TabView(selection: $selectedDeckIndex) {
-                    ForEach(Array(selectedDeckPins.enumerated()), id: \.element.id) { index, pin in
-                        selectedPinPreviewCard(pin)
-                            .padding(.horizontal, 2)
-                            .tag(index)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(selectedDeckPins) { pin in
+                            selectedPinPreviewCard(pin)
+                                .containerRelativeFrame(.horizontal)
+                                .id(pin.id)
+                        }
                     }
+                    .scrollTargetLayout()
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 162)
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $scrolledPinID)
+                .scrollClipDisabled()
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -450,9 +431,9 @@ struct GlobeView: View {
             return nil
         }()
         if let cityHint {
-            return "\(current) / \(total) · \(cityHint) · SWIPE"
+            return "\(current) / \(total) · \(cityHint)"
         }
-        return "\(current) / \(total) NEARBY · SWIPE"
+        return "\(current) / \(total) NEARBY"
     }
 
     // MARK: - Selected Pin Preview Card
@@ -519,9 +500,17 @@ struct GlobeView: View {
                     }
                 } label: {
                     Text("OPEN CARD")
+                        .font(RoastTypography.spaceMono(11.5, bold: true))
+                        .tracking(0.9)
+                        .foregroundStyle(swatch.usesLightInk ? RoastPalette.darkInk : RoastPalette.lightInk)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            swatch.usesLightInk ? RoastPalette.lightInk : RoastPalette.darkInk,
+                            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        )
                 }
-                .buttonStyle(RoastPrimaryButtonStyle(cornerRadius: 9))
+                .buttonStyle(.plain)
 
                 if pin.kind == .cafe || pin.kind == .uncharted {
                     Button {
@@ -557,7 +546,7 @@ struct GlobeView: View {
 
     private func clearSelection() {
         selectedDeckPins = []
-        selectedDeckIndex = 0
+        scrolledPinID = nil
     }
 
     private func nearbyClusterPins(around tapped: GlobePin) -> [GlobePin] {
@@ -627,7 +616,7 @@ struct GlobeView: View {
         let cluster = nearbyClusterPins(around: pin)
         withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
             selectedDeckPins = cluster
-            selectedDeckIndex = 0
+            scrolledPinID = pin.id
             if let coord = pin.coordinate {
                 centerLatitude = min(65, max(-65, coord.latitude))
                 centerLongitude = coord.longitude

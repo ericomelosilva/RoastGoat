@@ -222,16 +222,15 @@ struct UnchartedDetailView: View {
             .fullScreenCover(item: $selectedRoaster) { roaster in
                 RoasterProfileView(roaster: roaster)
             }
-            .confirmationDialog("Route to \(cafe.name)", isPresented: $showingRouteOptions, titleVisibility: .visible) {
+            .sheet(isPresented: $showingRouteOptions) {
                 if let lat = cafe.latitude, let lon = cafe.longitude {
-                    Button("Open in Apple Maps") {
-                        CafeMapService.routeInAppleMaps(name: cafe.name, latitude: lat, longitude: lon)
-                    }
-                    Button("Open in Google Maps") {
-                        CafeMapService.routeInGoogleMaps(name: cafe.name, latitude: lat, longitude: lon)
-                    }
+                    RoutePickerSheet(
+                        destinationName: cafe.name,
+                        subtitle: cafe.cityNeighborhoodDisplay,
+                        latitude: lat,
+                        longitude: lon
+                    )
                 }
-                Button("Cancel", role: .cancel) {}
             }
             .alert("Remove from Uncharted?", isPresented: $showingDeleteConfirm) {
                 Button("Delete", role: .destructive) {
