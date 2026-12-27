@@ -328,4 +328,28 @@ final class RoastGoatModelTests: XCTestCase {
         XCTAssertEqual(roasterDeck.title, "SEY Coffee")
         XCTAssertEqual(roasterDeck.entries.count, 3)
     }
+
+    func testGoogleAndAppleMapsLinkParsing() throws {
+        // 1. Google Maps full place URL with exact !3d...!4d... pin (overrides @viewport)
+        let googleURL = try XCTUnwrap(URL(string: "https://www.google.com/maps/place/SEY+Coffee/@40.705000,-73.932000,17z/data=!3m1!4b1!4m6!3m5!1s0x89c25c0!8m2!3d40.705324!4d-73.932425"))
+        XCTAssertTrue(CafeMapService.isMapsLink(googleURL.absoluteString))
+        let parsedGoogle = CafeMapService.parseMapsURL(googleURL)
+        XCTAssertEqual(parsedGoogle.name, "SEY Coffee")
+        XCTAssertEqual(parsedGoogle.latitude ?? 0, 40.705324, accuracy: 0.0001)
+        XCTAssertEqual(parsedGoogle.longitude ?? 0, -73.932425, accuracy: 0.0001)
+
+        // 2. Apple Maps share link with q, address, and ll
+        let appleURL = try XCTUnwrap(URL(string: "https://maps.apple.com/?address=18%20Grattan%20St,%20Brooklyn,%20NY&ll=40.705324,-73.932425&q=SEY%20Coffee"))
+        XCTAssertTrue(CafeMapService.isMapsLink(appleURL.absoluteString))
+        let parsedApple = CafeMapService.parseMapsURL(appleURL)
+        XCTAssertEqual(parsedApple.name, "SEY Coffee")
+        XCTAssertEqual(parsedApple.address, "18 Grattan St, Brooklyn, NY")
+        XCTAssertEqual(parsedApple.latitude ?? 0, 40.705324, accuracy: 0.0001)
+        XCTAssertEqual(parsedApple.longitude ?? 0, -73.932425, accuracy: 0.0001)
+
+        // 3. Multi-line Google Maps iPhone share text with short goo.gl link
+        let sharedClipboard = "Prolog Coffee Bar\nhttps://maps.app.goo.gl/xyz123ABC"
+        XCTAssertTrue(CafeMapService.isMapsLink(sharedClipboard))
+        XCTAssertEqual(CafeMapService.extractMapsURL(from: sharedClipboard)?.host, "maps.app.goo.gl")
+    }
 }

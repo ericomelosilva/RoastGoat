@@ -8,7 +8,7 @@
 	<string>NSFileProtectionComplete</string>
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
-		<string>iCloud.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>iCloud.com.lindseyreinhardsilva.RoastGoat</string>
 	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>

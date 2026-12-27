@@ -1,6 +1,7 @@
 import MapKit
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// Lightweight create/edit sheet for Uncharted (unvisited) cafes:
 /// just Name, City – Neighborhood, Apple Maps location pin, optional Roaster,
@@ -58,14 +59,43 @@ struct UnchartedEditorView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // Quick MapKit Place Search at the top so adding a spot takes seconds
+                        // Quick MapKit Place Search + Google/Apple Maps Link Importer
                         VStack(alignment: .leading, spacing: 10) {
-                            sectionTitle("FIND LOCATION")
+                            HStack {
+                                sectionTitle("FIND LOCATION")
+                                Spacer()
+                                Button {
+                                    pasteAndImportMapsLink()
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "link")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                        Text("PASTE MAPS LINK")
+                                            .font(RoastTypography.spaceMono(9, bold: true))
+                                            .tracking(0.6)
+                                    }
+                                    .foregroundStyle(RoastPalette.darkInk)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background(RoastPalette.inputSurface, in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .strokeBorder(RoastPalette.cardBorder, lineWidth: 0.9)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(isSearchingPlaces)
+                            }
 
                             HStack(spacing: 8) {
-                                TextField("Search cafe name & city on Maps…", text: $placeQuery)
+                                TextField("Search cafe or paste Google / Apple Maps link…", text: $placeQuery)
                                     .unchartedNotebookLine()
                                     .onSubmit { runPlaceSearch() }
+                                    .onChange(of: placeQuery) { _, newValue in
+                                        if CafeMapService.isMapsLink(newValue) && !isSearchingPlaces {
+                                            importMapsLink(newValue)
+                                        }
+                                    }
 
                                 Button {
                                     runPlaceSearch()
@@ -87,7 +117,7 @@ struct UnchartedEditorView: View {
 
                             if !placeMatches.isEmpty {
                                 VStack(spacing: 0) {
-                                    ForEach(Array(placeMatches.prefix(4).enumerated()), id: \.element.id) { idx, match in
+                                    ForEach(Array(placeMatches.prefix(6).enumerated()), id: \.element.id) { idx, match in
                                         Button {
                                             applyPlaceMatch(match)
                                         } label: {
@@ -112,7 +142,7 @@ struct UnchartedEditorView: View {
                                         }
                                         .buttonStyle(.plain)
 
-                                        if idx < min(placeMatches.count, 4) - 1 {
+                                        if idx < min(placeMatches.count, 6) - 1 {
                                             DottedRule()
                                         }
                                     }
@@ -131,6 +161,7 @@ struct UnchartedEditorView: View {
                                     Marker(name.isEmpty ? "Spot" : name, systemImage: "mappin", coordinate: coord)
                                         .tint(RoastPalette.milkyCoffee)
                                 }
+                                .id("\(lat),\(lon)")
                                 .frame(height: 120)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(RoastPalette.cardBorder, lineWidth: 1))
@@ -317,6 +348,12 @@ struct UnchartedEditorView: View {
             ? [name, city].filter { !$0.isEmpty }.joined(separator: " ")
             : placeQuery
         guard !query.isEmpty else { return }
+
+        if CafeMapService.isMapsLink(query) {
+            importMapsLink(query)
+            return
+        }
+
         isSearchingPlaces = true
         Task {
             let matches = await CafeMapService.searchPlaces(query: query)
@@ -327,10 +364,38 @@ struct UnchartedEditorView: View {
         }
     }
 
+    private func pasteAndImportMapsLink() {
+        guard let clipboard = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !clipboard.isEmpty else {
+            return
+        }
+        if CafeMapService.isMapsLink(clipboard) {
+            importMapsLink(clipboard)
+        } else {
+            placeQuery = clipboard
+            runPlaceSearch()
+        }
+    }
+
+    private func importMapsLink(_ rawLink: String) {
+        isSearchingPlaces = true
+        Task {
+            let match = await CafeMapService.importFromMapsLink(rawLink)
+            await MainActor.run {
+                isSearchingPlaces = false
+                if let match {
+                    applyPlaceMatch(match)
+                }
+            }
+        }
+    }
+
     private func applyPlaceMatch(_ match: CafeMapService.PlaceMatch) {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { name = match.name }
+        if !match.name.isEmpty && (name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || cafeToEdit == nil) {
+            name = match.name
+        }
         if !match.city.isEmpty { city = match.city }
-        if !match.neighborhood.isEmpty && neighborhood.isEmpty { neighborhood = match.neighborhood }
+        if !match.neighborhood.isEmpty { neighborhood = match.neighborhood }
         if !match.countryCode.isEmpty { countryCode = match.countryCode }
         if !match.websiteURL.isEmpty { websiteURL = match.websiteURL }
         latitude = match.latitude

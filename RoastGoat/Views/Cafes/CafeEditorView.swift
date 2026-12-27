@@ -293,12 +293,41 @@ struct CafeEditorView: View {
 
     private var mapSearchSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("MAP VIEW")
+            HStack {
+                sectionTitle("MAP VIEW")
+                Spacer()
+                Button {
+                    pasteAndImportMapsLink()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "link")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("PASTE MAPS LINK")
+                            .font(RoastTypography.spaceMono(9, bold: true))
+                            .tracking(0.6)
+                    }
+                    .foregroundStyle(RoastPalette.darkInk)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(RoastPalette.inputSurface, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(RoastPalette.cardBorder, lineWidth: 0.9)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isSearchingPlaces)
+            }
 
             HStack(spacing: 8) {
-                TextField("Find cafe on Apple Maps (name + city)…", text: $placeQuery)
+                TextField("Search cafe or paste Google / Apple Maps link…", text: $placeQuery)
                     .cafeNotebookLine()
                     .onSubmit { runPlaceSearch() }
+                    .onChange(of: placeQuery) { _, newValue in
+                        if CafeMapService.isMapsLink(newValue) && !isSearchingPlaces {
+                            importMapsLink(newValue)
+                        }
+                    }
 
                 Button {
                     runPlaceSearch()
@@ -321,7 +350,7 @@ struct CafeEditorView: View {
 
             if !placeMatches.isEmpty {
                 VStack(spacing: 0) {
-                    ForEach(Array(placeMatches.prefix(4).enumerated()), id: \.element.id) { idx, match in
+                    ForEach(Array(placeMatches.prefix(6).enumerated()), id: \.element.id) { idx, match in
                         Button {
                             applyPlaceMatch(match)
                         } label: {
@@ -346,7 +375,7 @@ struct CafeEditorView: View {
                         }
                         .buttonStyle(.plain)
 
-                        if idx < min(placeMatches.count, 4) - 1 {
+                        if idx < min(placeMatches.count, 6) - 1 {
                             DottedRule()
                         }
                     }
@@ -370,6 +399,7 @@ struct CafeEditorView: View {
                         Marker(name.isEmpty ? "Cafe" : name, systemImage: "cup.and.saucer.fill", coordinate: coord)
                             .tint(RoastPalette.milkyCoffee)
                     }
+                    .id("\(lat),\(lon)")
                     .frame(height: 136)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
@@ -661,6 +691,11 @@ struct CafeEditorView: View {
             : placeQuery
         guard !query.isEmpty else { return }
 
+        if CafeMapService.isMapsLink(query) {
+            importMapsLink(query)
+            return
+        }
+
         isSearchingPlaces = true
         Task {
             let matches = await CafeMapService.searchPlaces(query: query)
@@ -671,14 +706,40 @@ struct CafeEditorView: View {
         }
     }
 
+    private func pasteAndImportMapsLink() {
+        guard let clipboard = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !clipboard.isEmpty else {
+            return
+        }
+        if CafeMapService.isMapsLink(clipboard) {
+            importMapsLink(clipboard)
+        } else {
+            placeQuery = clipboard
+            runPlaceSearch()
+        }
+    }
+
+    private func importMapsLink(_ rawLink: String) {
+        isSearchingPlaces = true
+        Task {
+            let match = await CafeMapService.importFromMapsLink(rawLink)
+            await MainActor.run {
+                isSearchingPlaces = false
+                if let match {
+                    applyPlaceMatch(match)
+                }
+            }
+        }
+    }
+
     private func applyPlaceMatch(_ match: CafeMapService.PlaceMatch) {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !match.name.isEmpty && (name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !isEditing) {
             name = match.name
         }
         if !match.city.isEmpty { city = match.city }
-        if !match.neighborhood.isEmpty && neighborhood.isEmpty { neighborhood = match.neighborhood }
+        if !match.neighborhood.isEmpty { neighborhood = match.neighborhood }
         if !match.countryCode.isEmpty { countryCode = match.countryCode }
-        if !match.websiteURL.isEmpty && websiteURL.isEmpty { websiteURL = match.websiteURL }
+        if !match.websiteURL.isEmpty { websiteURL = match.websiteURL }
         latitude = match.latitude
         longitude = match.longitude
         placeMatches = []
